@@ -8,16 +8,26 @@ fn parse_variant(value: u8) -> Result<Variant, JsValue> {
 fn parse_mode(value: &str) -> Result<Mode, JsValue> {
     match value { "deterministic"=>Ok(Mode::Deterministic),"salted"=>Ok(Mode::Salted),"nonce"=>Ok(Mode::Nonce),"salt_nonce"=>Ok(Mode::SaltNonce),_=>Err(JsValue::from_str("unknown operation mode")) }
 }
-fn to_vec(value: Option<Vec<u8>>) -> Option<Vec<u8>> { value }
 
-/// Hash byte arrays. Optional salt and nonce remain separate binary fields.
+/// Hash byte arrays. Presence flags preserve the distinction between an absent
+/// field and a present-but-empty salt or nonce.
 #[wasm_bindgen]
-pub fn hash_bytes(variant: u8, mode: &str, context: &[u8], payload: &[u8], salt: Option<Vec<u8>>, nonce: Option<Vec<u8>>, format: &str) -> Result<Vec<u8>, JsValue> {
+pub fn hash_bytes(
+    variant: u8, mode: &str, context: &[u8], payload: &[u8],
+    salt: &[u8], has_salt: bool, nonce: &[u8], has_nonce: bool, format: &str
+) -> Result<Vec<u8>, JsValue> {
     let variant = parse_variant(variant)?;
     let mode = parse_mode(mode)?;
-    let salt = to_vec(salt); let nonce = to_vec(nonce);
-    let input = Input { context, payload, salt:salt.as_deref(), nonce:nonce.as_deref() };
-    let digest = digest(variant,mode,&input).map_err(|e|JsValue::from_str(&e.to_string()))?;
-    match format { "raw"=>encode_raw(variant,&digest), "multihash"=>encode_multihash(variant,&digest), _=>Err(pequalnphash::Error::InvalidRawMarker) }
-        .map_err(|e|JsValue::from_str(&e.to_string()))
+    let input = Input {
+        context, payload,
+        salt: if has_salt { Some(salt) } else { None },
+        nonce: if has_nonce { Some(nonce) } else { None },
+    };
+    let result = digest(variant, mode, &input)
+        .and_then(|d| match format {
+            "raw" => encode_raw(variant, &d),
+            "multihash" => encode_multihash(variant, &d),
+            _ => Err(pequalnphash::Error::InvalidRawMarker),
+        });
+    result.map_err(|e| JsValue::from_str(&e.to_string()))
 }
