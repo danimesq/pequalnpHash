@@ -214,7 +214,7 @@ function base32Decode(value) {
     const digit = alphabet.indexOf(char);
     if (digit < 0) throw new Error("CID must use unpadded base32-lowercase.");
     acc = (acc << 5) | digit; bits += 5;
-    if (bits >= 8) { bits -= 8; out.push((acc >>> bits) & 255); }
+    if (bits >= 8) { bits -= 8; out.push((acc >>> bits) & 255); acc &= (1 << bits) - 1; }
   }
   if (bits > 0 && (acc & ((1 << bits) - 1)) !== 0) throw new Error("Invalid base32 padding bits.");
   return Uint8Array.from(out);
