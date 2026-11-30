@@ -39,7 +39,11 @@ jobs:
       - name: Test native implementation
         run: cargo test --all-targets
       - name: Build Skein and hash engine to /web
-        run: ./web/build-wasm.sh
+        run: bash ./web/build-wasm.sh
+      - name: Verify browser package
+        run: |
+          test -s web/pkg/pequalnp_wasm.js
+          test -s web/pkg/pequalnp_wasm_bg.wasm
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload static site

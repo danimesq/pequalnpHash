@@ -4,43 +4,43 @@
 
 ## Parallel composition
 
-These are **parallel digest concatenations**, not sequential cascades. Every component receives the same canonical framed bytes. `||` means byte concatenation. No separators, per-component headers, or truncation are permitted.
+These are **parallel digest concatenations**, not sequential cascades. Every component receives the same canonical framed input. `||` means concatenation of the complete component outputs. No separators, per-component headers, or truncation are permitted.
 
-| Variant | Normative output order | Lengths | Total |
-|---|---|---:|---:|
-| pequalnpHash1 | BLAKE3-256 || Skein-256-256 | 32 + 32 | 64 bytes |
-| pequalnpHash2 | BLAKE3-256 || Skein-512-512 || SHA3-512 | 32 + 64 + 64 | 160 bytes |
-| pequalnpHash3 | BLAKE3-256 || SHA3-512 || Skein-1024-1024 | 32 + 64 + 128 | 224 bytes |
+| Variant | Normative output order | Component sizes | Total digest |
+|---|---|---|---:|
+| pequalnpHash1 | BLAKE3-256 || Skein-256-256 | 256 + 256 bits | 512 bits |
+| pequalnpHash2 | BLAKE3-256 || Skein-512-512 || SHA3-512 | 256 + 512 + 512 bits | 1,280 bits |
+| pequalnpHash3 | BLAKE3-256 || SHA3-512 || Skein-1024-1024 | 256 + 512 + 1,024 bits | 1,792 bits |
+
+The values above describe digest output sizes, not collision resistance or security strength.
 
 ## Raw output
 
-Prefix the complete digest with the literal four ASCII bytes:
-- `24x1` (hex 32 34 78 31) + H1, total 68 bytes.
-- `24x2` (hex 32 34 78 32) + H2, total 164 bytes.
-- `24x3` (hex 32 34 78 33) + H3, total 228 bytes.
+Prefix the complete digest with the literal four ASCII characters:
+- `24x1` + H1: 512-bit digest, 544-bit encoded output.
+- `24x2` + H2: 1,280-bit digest, 1,312-bit encoded output.
+- `24x3` + H3: 1,792-bit digest, 1,824-bit encoded output.
 
-The prefix is output metadata, not part of the hash input.
+The 32-bit prefix is output metadata, not part of the hash input.
 
 ## Multihash output
 
-Wire format: `varint(multicodec-code) || varint(digest-length-in-bytes) || digest`.
+Wire format: `varint(multicodec-code) || varint(digest-length-in-octets) || digest`.
 
-| Variant | Proposed code | Decimal | Digest bytes |
+| Variant | Proposed code | Decimal | Digest size |
 |---|---:|---:|---:|
-| Hash1 | 0x310241 | 3211841 | 64 |
-| Hash2 | 0x310242 | 3211842 | 160 |
-| Hash3 | 0x310243 | 3211843 | 224 |
+| Hash1 | 0x310241 | 3211841 | 512 bits |
+| Hash2 | 0x310242 | 3211842 | 1,280 bits |
+| Hash3 | 0x310243 | 3211843 | 1,792 bits |
 
-The ASCII `24xN` marker MUST NOT appear in Multihash. Each custom code identifies the complete ordered composition. Component boundaries are fixed by this specification, not delimited in the digest. These are proposed private-use identifiers, not public registry assignments. Public interoperability requires registration/coordination.
-
-Unsigned varints use base-128, least-significant group first. Reject non-canonical/overlong encodings, truncation, unknown codes, and lengths inconsistent with the selected code.
+The Multihash length field is encoded in octets because that is the wire-format convention. The ASCII `24xN` marker MUST NOT appear in Multihash. Each custom code identifies the complete ordered composition. Component boundaries are fixed by this specification, not delimited in the digest. These are proposed private-use identifiers, not public registry assignments. Public interoperability requires registration/coordination.
 
 ## Digest offsets
 
-Zero-based byte offsets:
-- Hash1: BLAKE3 [0,32), Skein-256 [32,64).
-- Hash2: BLAKE3 [0,32), Skein-512 [32,96), SHA3-512 [96,160).
-- Hash3: BLAKE3 [0,32), SHA3-512 [32,96), Skein-1024 [96,224).
+Offsets are shown in bits:
+- Hash1: BLAKE3 [0,256), Skein-256 [256,512).
+- Hash2: BLAKE3 [0,256), Skein-512 [256,768), SHA3-512 [768,1,280).
+- Hash3: BLAKE3 [0,256), SHA3-512 [256,768), Skein-1024 [768,1,792).
 
 ## Four operation modes
 
@@ -63,7 +63,7 @@ All components receive the same canonical frame. Proposed frame v1 fields, in or
 7. nonce length (u32 big-endian) + nonce bytes (zero if absent);
 8. payload length (u64 big-endian) + payload bytes.
 
-Lengths are bytes. Mode and field presence MUST agree. This framing proposal needs cross-implementation vectors before it is frozen as interoperable v1. The raw marker and Multihash header are not part of the frame.
+Lengths are measured in octets. Mode and field presence MUST agree. This framing proposal needs cross-implementation vectors before it is frozen as interoperable v1. The raw marker and Multihash header are not part of the frame.
 
 ## Verification
 
@@ -75,10 +75,10 @@ Digest length is not security strength. Never add component strengths. Analyze c
 
 Hashes do not authenticate authorship or prove historical inclusion. Use signatures and authenticated append-only logs/witnessed Merkle roots where provenance matters. Never use pequalnpHash for password storage; use Argon2id or another dedicated password KDF.
 
-## Browser dependency policy
+## Browser implementation
 
-The static app imports pinned npm packages from an external CDN at runtime and does not require local `node_modules`. A Skein provider is acceptable only if it supports all exact state/output pairs and passes official Skein 1.3 known-answer tests for Skein-256-256, Skein-512-512, and Skein-1024-1024. Fail closed if unavailable.
+The browser calls the same Rust implementation compiled to WebAssembly. The local generated package is loaded from `./pkg/pequalnp_wasm.js`; GitHub Pages must build this package before uploading the `web/` directory. There is no runtime cryptography CDN dependency.
 
 ## Release gates
 
-Freeze framing and publish vectors; independently reproduce component outputs; test all variants/modes and raw/Multihash round trips; reject malformed encodings; audit dependencies, licenses and CDN supply chain; obtain independent cryptographic review before production claims.
+Freeze framing and publish vectors; independently reproduce component outputs; test all variants/modes and raw/Multihash round trips; reject malformed encodings; audit dependencies and licenses; obtain independent cryptographic review before production claims.
