@@ -35,9 +35,9 @@ The bit counts above describe the concatenated digest only, excluding Raw or Mul
 
 ## 🌈 Output formats
 
-Raw output prepends ASCII `24xN` to the complete digest. Multihash encodes the proposed code, digest length in octets, and full digest; it omits the ASCII marker.
+Normal / Raw output displays the literal ASCII marker `24xN` followed by the digest in hexadecimal.
 
-Codes `0x310241`, `0x310242`, and `0x310243` are project-proposed identifiers, not public registry assignments.
+The second output option is a complete CIDv1, rendered as Multibase base32-lowercase (`baf...`). It uses the `raw` content codec (0x55) and embeds the project's Multihash code, digest length, and complete digest. The proposed codes `0x310241`, `0x310242`, and `0x310243` are experimental project identifiers, not public registry assignments. IPFS nodes will not necessarily recognize this custom hash.
 
 ## 🌈 Modes and framing
 
