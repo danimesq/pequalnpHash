@@ -23,6 +23,23 @@ Prefix the complete digest with the literal four ASCII characters:
 
 In the browser display, the literal ASCII marker (`24xN`) is shown directly, followed by the digest in hexadecimal. The 32-bit prefix is output metadata, not part of the hash input.
 
+### Interactive component marking
+
+In the browser's **Normal / Raw + Complete** view, each digest component is rendered as a separately clickable segment. Selecting a segment highlights it and its legend entry; selecting it again clears the mark. The legend reports the component algorithm, bit length, and half-open digest bit range. The marker `24xN` is displayed separately and is not treated as a digest component.
+
+| Variant | Component | Digest bit range |
+|---|---|---:|
+| H1 | BLAKE3-256 | [0, 256) |
+| H1 | Skein-256-256 | [256, 512) |
+| H2 | BLAKE3-256 | [0, 256) |
+| H2 | Skein-512-512 | [256, 768) |
+| H2 | SHA3-512 | [768, 1,280) |
+| H3 | BLAKE3-256 | [0, 256) |
+| H3 | SHA3-512 | [256, 768) |
+| H3 | Skein-1024-1024 | [768, 1,792) |
+
+This marking is a visualization of the concatenation layout. It does not modify, reorder, or re-hash any digest bytes. CIDv1 and truncated previews remain unsegmented views; copying always returns the complete canonical output.
+
 ## CIDv1 output
 
 The browser's second output option is a complete **CIDv1**, not a bare Multihash. Its binary structure is:
@@ -89,4 +106,4 @@ The browser calls the same Rust implementation compiled to WebAssembly. The loca
 
 ## Release gates
 
-Freeze framing and publish vectors; independently reproduce component outputs; test all variants/modes and raw/Multihash round trips; reject malformed encodings; audit dependencies and licenses; obtain independent cryptographic review before production claims.
+Freeze framing and publish vectors; independently reproduce component outputs; test all variants/modes and raw/CIDv1 round trips; reject malformed encodings; audit dependencies and licenses; obtain independent cryptographic review before production claims.

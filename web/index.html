@@ -17,6 +17,9 @@
 </section>
 <section class="panel"><h2>Output</h2><div class="field"><label for="format">Encoding</label><select id="format"><option value="raw">Normal / Raw · visible 24xN + digest</option><option value="cidv1">CIDv1 · Base32 (bafy...)</option></select></div>
 <div class="field"><label for="displayMode">Visualization</label><select id="displayMode"><option value="complete">Complete</option><option value="truncated">Truncated preview</option></select></div>
-<label for="output">Output preview (copy always retrieves the complete value)</label><textarea id="output" rows="5" readonly placeholder="Generated output appears here."></textarea><button id="copy" type="button" disabled>Copy complete output</button></section>
+<label id="outputLabel">Output preview (copy always retrieves the complete value)</label><div id="output" class="output-view" role="region" aria-labelledby="outputLabel" aria-live="polite">Generated output appears here.</div>
+<div id="componentLegend" class="component-legend hidden" aria-label="Digest component legend"></div>
+<p id="markHelp" class="hint hidden">Click a colored digest part to highlight it and inspect its algorithm and bit range.</p>
+<button id="copy" type="button" disabled>Copy complete output</button></section>
 <footer><p>Research software only. No post-quantum security claim. Never use as a password hash.</p><a href="README.md">Implementation notes</a></footer>
 </main></body></html>
