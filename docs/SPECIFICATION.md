@@ -27,9 +27,9 @@ Wire format: `varint(multicodec-code) || varint(digest-length-in-bytes) || diges
 
 | Variant | Proposed code | Decimal | Digest bytes |
 |---|---:|---:|---:|
-| Hash1 | 0x310241 | 3217985 | 64 |
-| Hash2 | 0x310242 | 3217986 | 160 |
-| Hash3 | 0x310243 | 3217987 | 224 |
+| Hash1 | 0x310241 | 3211841 | 64 |
+| Hash2 | 0x310242 | 3211842 | 160 |
+| Hash3 | 0x310243 | 3211843 | 224 |
 
 The ASCII `24xN` marker MUST NOT appear in Multihash. Each custom code identifies the complete ordered composition. Component boundaries are fixed by this specification, not delimited in the digest. These are proposed private-use identifiers, not public registry assignments. Public interoperability requires registration/coordination.
 
