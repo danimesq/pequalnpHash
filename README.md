@@ -4,6 +4,10 @@ Experimental parallel multi-hash compositions with a Rust reference library, nat
 
 > Research software, not a reviewed cryptographic standard. No claim of post-quantum security, formal proof, or production readiness.
 
+## 🌈 A personal note
+
+> Yes, this is overkill. This doesn't mean it shouldn't exist **AND** it won't be needed someday. Let things just exist, just be available!
+
 ## 🌈 Project surfaces
 - **Project website:** repository root, deployed at `/`.
 - **Browser laboratory:** `/app/`.
