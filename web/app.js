@@ -1,11 +1,10 @@
 // The browser calls the Rust/WASM reference implementation. No hash code lives here.
-import init, { hash_bytes } from "./pkg/pequalnp_wasm.js";
+import init, { hash_bytes, encode_digest } from "./pkg/pequalnp_wasm.js";
 
 const $ = (id) => document.getElementById(id);
 const encoder = new TextEncoder();
 const modes = ["deterministic", "salted", "nonce", "salt_nonce"];
 const DIGEST_BITS = { 1: 512, 2: 1280, 3: 1792 };
-
 function hexToBytes(value) {
   const clean = value.trim().replace(/^0x/i, "");
   if (clean.length % 2 || !/^[0-9a-f]*$/i.test(clean)) throw new Error("Salt must be even-length hexadecimal.");
@@ -13,6 +12,24 @@ function hexToBytes(value) {
 }
 function bytesToHex(bytes) {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+// RFC 4648 Base32, lowercase alphabet, no padding. Multibase adds the 'b'.
+function base32Lower(bytes) {
+  const alphabet = "abcdefghijklmnopqrstuvwxyz234567";
+  let accumulator = 0, bits = 0, output = "";
+  for (const byte of bytes) {
+    accumulator = (accumulator << 8) | byte;
+    bits += 8;
+    while (bits >= 5) {
+      bits -= 5;
+      output += alphabet[(accumulator >>> bits) & 31];
+    }
+  }
+  if (bits > 0) output += alphabet[(accumulator << (5 - bits)) & 31];
+  return output;
+}
+function cidV1Base32(cidBytes) {
+  return "b" + base32Lower(cidBytes);
 }
 function updateMode() {
   const mode = $("mode").value;
@@ -28,9 +45,41 @@ function selectedOptionalBytes(id, enabled, isHex = false) {
   return isHex ? hexToBytes(value) : encoder.encode(value);
 }
 
+// Keep the digest separate from its presentation. Changing the output format
+// re-encodes this exact digest and never recomputes a salted/nonce-based hash.
 let wasmReady = false;
+let lastDigest = null;
+let lastVariant = null;
+let completeOutput = "";
 const generateButton = $("generate");
 generateButton.disabled = true;
+
+function renderOutput() {
+  if (!lastDigest || lastVariant === null) return;
+  const format = $("format").value;
+  if (format === "raw") {
+    // Human-readable marker + hexadecimal digest. The marker is literal ASCII.
+    const rawEnvelope = encode_digest(lastVariant, lastDigest, "raw");
+    const marker = new TextDecoder().decode(rawEnvelope.slice(0, 4));
+    completeOutput = marker + bytesToHex(rawEnvelope.slice(4));
+  } else {
+    // Rust encodes CIDv1; the browser only applies the Multibase base32 text wrapper.
+    completeOutput = cidV1Base32(encode_digest(lastVariant, lastDigest, "cidv1"));
+  }
+  renderOutputView();
+  $("copy").disabled = false;
+  $("status").textContent = `Digest: ${DIGEST_BITS[lastVariant].toLocaleString()} bits. Output: ${format === "raw" ? "Raw envelope (visible 24xN marker)" : "CIDv1 / raw codec / base32"}.`;
+}
+
+function renderOutputView() {
+  const truncated = $("displayMode").value === "truncated";
+  const keep = 24;
+  const value = truncated && completeOutput.length > keep * 2 + 1
+    ? `${completeOutput.slice(0, keep)}…${completeOutput.slice(-keep)}`
+    : completeOutput;
+  $("output").value = value;
+  $("output").dataset.truncated = String(truncated && value !== completeOutput);
+}
 
 try {
   await init();
@@ -44,31 +93,37 @@ try {
 
 $("mode").addEventListener("change", updateMode);
 $("randomSalt").addEventListener("click", randomSalt);
+$("format").addEventListener("change", renderOutput);
+$("displayMode").addEventListener("change", renderOutputView);
 generateButton.addEventListener("click", () => {
   $("output").value = "";
+  completeOutput = "";
   $("copy").disabled = true;
+  lastDigest = null;
+  lastVariant = null;
   if (!wasmReady) return;
   try {
     const mode = $("mode").value;
-    if (!modes.includes(mode)) throw new Error("Unknown mode.");
+    if (!modes.includes(mode)) throw new Error("Unknown operation mode.");
     const hasSalt = ["salted", "salt_nonce"].includes(mode);
     const hasNonce = ["nonce", "salt_nonce"].includes(mode);
     const salt = selectedOptionalBytes("salt", hasSalt, true) || new Uint8Array();
     const nonce = selectedOptionalBytes("nonce", hasNonce) || new Uint8Array();
     const variant = Number($("variant").value);
-    const result = hash_bytes(
+    // Ask WASM for the digest only. Output encodings are presentation layers.
+    lastDigest = hash_bytes(
       variant, mode, encoder.encode($("context").value),
-      encoder.encode($("payload").value), salt, hasSalt, nonce, hasNonce, $("format").value
+      encoder.encode($("payload").value), salt, hasSalt, nonce, hasNonce, "digest"
     );
-    $("output").value = bytesToHex(result);
-    $("copy").disabled = false;
-    $("status").textContent = `Digest: ${DIGEST_BITS[variant].toLocaleString()} bits. Complete encoded envelope: ${(result.length * 8).toLocaleString()} bits.`;
+    lastVariant = variant;
+    renderOutput();
   } catch (error) {
     $("status").textContent = `Hash failed: ${error.message}`;
   }
 });
 $("copy").addEventListener("click", async () => {
-  await navigator.clipboard.writeText($("output").value);
-  $("status").textContent = "Complete output copied.";
+  // Always copy the complete canonical output, never the abbreviated preview.
+  await navigator.clipboard.writeText(completeOutput);
+  $("status").textContent = `Complete output copied (${completeOutput.length.toLocaleString()} characters).`;
 });
 updateMode();

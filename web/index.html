@@ -15,7 +15,8 @@
 <div class="notice"><strong>Experimental implementation.</strong> Hashes do not authenticate authorship or prevent replay. Do not use for password storage.</div>
 <button id="generate" class="primary" type="button" disabled>Generate digest</button><p id="status" role="status">Loading local Rust/WASM module...</p>
 </section>
-<section class="panel"><h2>Output</h2><div class="field"><label for="format">Encoding</label><select id="format"><option value="raw">Raw · ASCII 24xN + digest</option><option value="multihash">Multihash · code + length + digest</option></select></div>
-<label for="output">Complete output (hexadecimal)</label><textarea id="output" rows="5" readonly placeholder="Full output, never truncated."></textarea><button id="copy" type="button" disabled>Copy complete output</button></section>
+<section class="panel"><h2>Output</h2><div class="field"><label for="format">Encoding</label><select id="format"><option value="raw">Normal / Raw · visible 24xN + digest</option><option value="cidv1">CIDv1 · Base32 (bafy...)</option></select></div>
+<div class="field"><label for="displayMode">Visualization</label><select id="displayMode"><option value="complete">Complete</option><option value="truncated">Truncated preview</option></select></div>
+<label for="output">Output preview (copy always retrieves the complete value)</label><textarea id="output" rows="5" readonly placeholder="Generated output appears here."></textarea><button id="copy" type="button" disabled>Copy complete output</button></section>
 <footer><p>Research software only. No post-quantum security claim. Never use as a password hash.</p><a href="README.md">Implementation notes</a></footer>
 </main></body></html>

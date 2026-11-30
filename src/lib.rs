@@ -159,6 +159,20 @@ pub fn encode_multihash(variant: Variant, digest: &[u8]) -> Result<Vec<u8>, Erro
     Ok(out)
 }
 
+/// Encode a CIDv1 using the raw (0x55) content codec and this project's
+/// experimental Multihash code. The returned bytes are binary CID bytes;
+/// callers may render them with a Multibase such as base32-lowercase ('b').
+pub fn encode_cidv1_raw(variant: Variant, digest: &[u8]) -> Result<Vec<u8>, Error> {
+    const CIDV1: u64 = 1;
+    const RAW_CODEC: u64 = 0x55;
+    let multihash = encode_multihash(variant, digest)?;
+    let mut out = Vec::with_capacity(2 + multihash.len());
+    encode_varint(CIDV1, &mut out);
+    encode_varint(RAW_CODEC, &mut out);
+    out.extend_from_slice(&multihash);
+    Ok(out)
+}
+
 pub fn decode_multihash(input: &[u8]) -> Result<(Variant, &[u8]), Error> {
     let mut offset = 0;
     let variant = Variant::from_multicodec(decode_varint(input, &mut offset)?)?;
@@ -229,6 +243,9 @@ mod tests {
         let mh = encode_multihash(Variant::Hash2,&d).unwrap();
         assert_eq!(decode_multihash(&mh).unwrap(),(Variant::Hash2,d.as_slice()));
         assert_eq!(&mh[..4], &[0xc2,0x84,0xc4,0x01]);
+        let cid = encode_cidv1_raw(Variant::Hash2,&d).unwrap();
+        assert_eq!(&cid[..2], &[0x01,0x55]);
+        assert_eq!(&cid[2..], mh.as_slice());
     }
     #[test] fn rejects_mode_mismatch_and_bad_length() {
         let input = Input { payload:b"x", salt:Some(b"s"), ..Default::default() };
