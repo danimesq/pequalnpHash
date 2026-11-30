@@ -64,7 +64,7 @@ The length field inside Multihash is encoded in octets because that is the wire-
 
 Offsets are shown in bits:
 - Hash1: BLAKE3 [0,256), Skein-256 [256,512).
-- Hash2: BLAKE3 [0,256), Skein-512 [256,768), SHA3-512 [768,1,280).
+- Hash2: BLAKE3 [0,256), SHA3-512 [256,768), Skein-512 [768,1,280).
 - Hash3: BLAKE3 [0,256), SHA3-512 [256,768), Skein-1024 [768,1,792).
 
 ## Exact message input
