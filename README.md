@@ -56,7 +56,7 @@ See [Kubo/IPFS interoperability: CIDv1, raw blocks and UnixFS](docs/KUBO_IPFS_IN
 | pequalnpHash2 | BLAKE3-256 || Skein-512-512 || SHA3-512 | 1,280 bits |
 | pequalnpHash3 | BLAKE3-256 || SHA3-512 || Skein-1024-1024 | 1,792 bits |
 
-The bit counts describe digest output sizes, not security strength. All components receive the same canonical framed input independently.
+The bit counts describe digest output sizes, not security strength. All components receive the same canonical framed input independently. The default frame v2 omits the composition identifier, so the BLAKE3-256 component is shared across H1/H2/H3 for identical inputs. The old variant-specific frame v1 remains available only through an advanced browser option and a hidden CLI compatibility switch.
 
 ## 🌈 Performance and deployment viability
 
