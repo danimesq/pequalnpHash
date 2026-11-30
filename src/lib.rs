@@ -89,8 +89,8 @@ pub fn digest_component(variant: Variant, component: usize, framed: &[u8]) -> Re
     let result = match (variant, component) {
         (_, 0) => blake3::hash(framed).as_bytes().to_vec(),
         (Variant::Hash1, 1) => { let mut h = Skein256_256::new(); h.update(framed); h.finalize().to_vec() },
-        (Variant::Hash2, 1) => { let mut h = Skein512_512::new(); h.update(framed); h.finalize().to_vec() },
-        (Variant::Hash2, 2) => { let mut h = Sha3_512::new(); h.update(framed); h.finalize().to_vec() },
+        (Variant::Hash2, 1) => { let mut h = Sha3_512::new(); h.update(framed); h.finalize().to_vec() },
+        (Variant::Hash2, 2) => { let mut h = Skein512_512::new(); h.update(framed); h.finalize().to_vec() },
         (Variant::Hash3, 1) => { let mut h = Sha3_512::new(); h.update(framed); h.finalize().to_vec() },
         (Variant::Hash3, 2) => { let mut h = Skein1024_1024::new(); h.update(framed); h.finalize().to_vec() },
         _ => return Err(Error::InvalidDigestLength),
@@ -108,8 +108,8 @@ pub fn digest(variant: Variant, mode: Mode, input: &Input<'_>) -> Result<Vec<u8>
             let mut h = Skein256_256::new(); h.update(&framed); out.extend_from_slice(&h.finalize());
         }
         Variant::Hash2 => {
-            let mut h = Skein512_512::new(); h.update(&framed); out.extend_from_slice(&h.finalize());
             let mut h = Sha3_512::new(); h.update(&framed); out.extend_from_slice(&h.finalize());
+            let mut h = Skein512_512::new(); h.update(&framed); out.extend_from_slice(&h.finalize());
         }
         Variant::Hash3 => {
             let mut h = Sha3_512::new(); h.update(&framed); out.extend_from_slice(&h.finalize());
