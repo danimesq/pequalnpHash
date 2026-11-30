@@ -359,6 +359,11 @@ try {
   init = wasm.default;
   hash_bytes = wasm.hash_bytes;
   encode_digest = wasm.encode_digest;
+  prepare_frame_bytes = wasm.prepare_frame_bytes;
+  hash_component_bytes = wasm.hash_component_bytes;
+  if (!prepare_frame_bytes || !hash_component_bytes) {
+    throw new Error("The deployed WASM package is outdated: component timing exports are missing.");
+  }
   await init();
   wasmReady = true;
   generateButton.disabled = false;
