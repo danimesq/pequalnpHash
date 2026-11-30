@@ -39,7 +39,7 @@ The Multihash portion is:
 | Hash2 | 0x310242 | 1,280 bits |
 | Hash3 | 0x310243 | 1,792 bits |
 
-The CID is rendered using Multibase base32-lowercase, whose textual prefix is `b`. It therefore has the familiar `baf...` shape. The content codec is `raw` (0x55), appropriate for an opaque byte string. The ASCII `24xN` marker is not included in CIDv1.
+The CID is rendered using Multibase base32-lowercase, whose textual prefix is `b`. It therefore has the familiar `baf...` shape. The content codec is `raw` (0x55), appropriate for an opaque byte string. The ASCII `24xN` marker is not included in CIDv1. The browser's visualization selector can show either the complete encoded value or a shortened preview that preserves the beginning and end. The clipboard action always copies the complete canonical output, never the preview.
 
 The length field inside Multihash is encoded in octets because that is the wire-format convention. Each proposed custom code identifies the complete ordered composition. These codes are experimental project identifiers, not public registry assignments. A structurally valid CID does not imply that IPFS implementations recognize or can verify this custom hash. Public interoperability requires registration/coordination.
 
