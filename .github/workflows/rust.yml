@@ -30,7 +30,7 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
       - uses: taiki-e/install-action@wasm-pack
-      - name: Build browser package into web/pkg
-        run: wasm-pack build wasm --target web --release --out-dir ../web/pkg --out-name pequalnp_wasm
+      - name: Build browser package into app/pkg
+        run: wasm-pack build wasm --target web --release --out-dir ../app/pkg --out-name pequalnp_wasm
       - name: Verify generated WASM
-        run: test -s web/pkg/pequalnp_wasm_bg.wasm
+        run: test -s app/pkg/pequalnp_wasm_bg.wasm
