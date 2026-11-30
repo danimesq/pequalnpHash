@@ -1,29 +1,21 @@
 //! Thin browser bindings; all cryptographic work lives in the root Rust crate.
 use wasm_bindgen::prelude::*;
-use pequalnphash::{digest, digest_component, encode_multihash, encode_raw, frame, Input, Mode, Variant};
+use pequalnphash::{digest, digest_component, encode_multihash, encode_raw, Input, Mode, Variant};
 
 fn parse_variant(value: u8) -> Result<Variant, JsValue> {
     match value { 1=>Ok(Variant::Hash1),2=>Ok(Variant::Hash2),3=>Ok(Variant::Hash3),_=>Err(JsValue::from_str("variant must be 1, 2, or 3")) }
 }
-fn parse_mode(value: &str) -> Result<Mode, JsValue> {
-    match value { "deterministic"=>Ok(Mode::Deterministic),"salted"=>Ok(Mode::Salted),"nonce"=>Ok(Mode::Nonce),"salt_nonce"=>Ok(Mode::SaltNonce),_=>Err(JsValue::from_str("unknown operation mode")) }
-}
 
-/// Hash byte arrays. Presence flags preserve the distinction between an absent
-/// field and a present-but-empty salt or nonce.
+/// Hash the exact message bytes. Legacy metadata parameters are accepted by
+/// this browser binding during the transition, but never enter the hash input.
 #[wasm_bindgen]
 pub fn hash_bytes(
-    variant: u8, mode: &str, context: &[u8], payload: &[u8],
-    salt: &[u8], has_salt: bool, nonce: &[u8], has_nonce: bool, format: &str
+    variant: u8, _mode: &str, _context: &[u8], payload: &[u8],
+    _salt: &[u8], _has_salt: bool, _nonce: &[u8], _has_nonce: bool, format: &str
 ) -> Result<Vec<u8>, JsValue> {
     let variant = parse_variant(variant)?;
-    let mode = parse_mode(mode)?;
-    let input = Input {
-        context, payload,
-        salt: if has_salt { Some(salt) } else { None },
-        nonce: if has_nonce { Some(nonce) } else { None },
-    };
-    let result = digest(variant, mode, &input)
+    let input = Input { payload, ..Default::default() };
+    let result = digest(variant, Mode::Deterministic, &input)
         .and_then(|d| match format {
             "digest" => Ok(d),
             "raw" => encode_raw(variant, &d),
@@ -34,21 +26,21 @@ pub fn hash_bytes(
     result.map_err(|e| JsValue::from_str(&e.to_string()))
 }
 
-
-/// Build the canonical frame separately so the browser can time each component.
+/// Return the original message unchanged for component-level timing.
 #[wasm_bindgen]
-pub fn prepare_frame_bytes(variant: u8, mode: &str, context: &[u8], payload: &[u8], salt: &[u8], has_salt: bool, nonce: &[u8], has_nonce: bool) -> Result<Vec<u8>, JsValue> {
-    let _variant = parse_variant(variant)?;
-    let mode = parse_mode(mode)?;
-    let input = Input { context, payload, salt: if has_salt { Some(salt) } else { None }, nonce: if has_nonce { Some(nonce) } else { None } };
-    frame(mode, &input).map_err(|e| JsValue::from_str(&e.to_string()))
+pub fn prepare_frame_bytes(
+    variant: u8, _mode: &str, _context: &[u8], payload: &[u8],
+    _salt: &[u8], _has_salt: bool, _nonce: &[u8], _has_nonce: bool
+) -> Result<Vec<u8>, JsValue> {
+    let _ = parse_variant(variant)?;
+    Ok(payload.to_vec())
 }
 
-/// Hash one component over the canonical frame. Component index is zero-based.
+/// Hash one component directly over the original message bytes.
 #[wasm_bindgen]
-pub fn hash_component_bytes(variant: u8, component: usize, framed: &[u8]) -> Result<Vec<u8>, JsValue> {
+pub fn hash_component_bytes(variant: u8, component: usize, message: &[u8]) -> Result<Vec<u8>, JsValue> {
     let variant = parse_variant(variant)?;
-    digest_component(variant, component, framed).map_err(|e| JsValue::from_str(&e.to_string()))
+    digest_component(variant, component, message).map_err(|e| JsValue::from_str(&e.to_string()))
 }
 
 /// Encode an already-computed digest without hashing the input again.
