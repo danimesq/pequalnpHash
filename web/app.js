@@ -4,10 +4,11 @@ import init, { hash_bytes } from "./pkg/pequalnp_wasm.js";
 const $ = (id) => document.getElementById(id);
 const encoder = new TextEncoder();
 const modes = ["deterministic", "salted", "nonce", "salt_nonce"];
+const DIGEST_BITS = { 1: 512, 2: 1280, 3: 1792 };
 
 function hexToBytes(value) {
   const clean = value.trim().replace(/^0x/i, "");
-  if (clean.length % 2 || !/^[0-9a-f]*$/i.test(clean)) throw new Error("Salt must be even-length hexadecimal bytes.");
+  if (clean.length % 2 || !/^[0-9a-f]*$/i.test(clean)) throw new Error("Salt must be even-length hexadecimal.");
   return Uint8Array.from(clean.match(/.{2}/g) || [], (pair) => Number.parseInt(pair, 16));
 }
 function bytesToHex(bytes) {
@@ -26,19 +27,24 @@ function selectedOptionalBytes(id, enabled, isHex = false) {
   const value = $(id).value;
   return isHex ? hexToBytes(value) : encoder.encode(value);
 }
+
 let wasmReady = false;
+const generateButton = $("generate");
+generateButton.disabled = true;
+
 try {
   await init();
   wasmReady = true;
-  $("generate").disabled = false;
-  $("status").textContent = "Rust/WASM loaded locally. All three compositions are available.";
+  generateButton.disabled = false;
+  $("status").textContent = "Rust/WASM loaded locally. All three compositions are ready.";
 } catch (error) {
-  $("status").textContent = `Could not load the local Rust/WASM module: ${error.message}`;
+  generateButton.disabled = true;
+  $("status").textContent = `WASM unavailable: ${error.message}. The site build must publish ./pkg/pequalnp_wasm.js and its .wasm binary.`;
 }
 
 $("mode").addEventListener("change", updateMode);
 $("randomSalt").addEventListener("click", randomSalt);
-$("generate").addEventListener("click", () => {
+generateButton.addEventListener("click", () => {
   $("output").value = "";
   $("copy").disabled = true;
   if (!wasmReady) return;
@@ -49,13 +55,14 @@ $("generate").addEventListener("click", () => {
     const hasNonce = ["nonce", "salt_nonce"].includes(mode);
     const salt = selectedOptionalBytes("salt", hasSalt, true) || new Uint8Array();
     const nonce = selectedOptionalBytes("nonce", hasNonce) || new Uint8Array();
+    const variant = Number($("variant").value);
     const result = hash_bytes(
-      Number($("variant").value), mode, encoder.encode($("context").value),
+      variant, mode, encoder.encode($("context").value),
       encoder.encode($("payload").value), salt, hasSalt, nonce, hasNonce, $("format").value
     );
     $("output").value = bytesToHex(result);
     $("copy").disabled = false;
-    $("status").textContent = `Complete output: ${result.length} bytes.`;
+    $("status").textContent = `Digest: ${DIGEST_BITS[variant].toLocaleString()} bits. Complete encoded envelope: ${(result.length * 8).toLocaleString()} bits.`;
   } catch (error) {
     $("status").textContent = `Hash failed: ${error.message}`;
   }
