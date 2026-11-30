@@ -67,35 +67,19 @@ Offsets are shown in bits:
 - Hash2: BLAKE3 [0,256), Skein-512 [256,768), SHA3-512 [768,1,280).
 - Hash3: BLAKE3 [0,256), SHA3-512 [256,768), Skein-1024 [768,1,792).
 
-## Four operation modes
+## Exact message input
 
-| Mode | Salt | Nonce |
-|---|---|---|
-| deterministic | absent | absent |
-| salted | present | absent |
-| nonce | absent | present |
-| salt_nonce | present | present |
+Every component hashes the exact input byte sequence supplied by the caller. For text input, the browser and CLI encode the entered UTF-8 string once, then pass those bytes directly to each algorithm.
 
-Salt is normally random and public; store it for verification. Nonce is caller-supplied and needs a defined uniqueness scope. They are separate typed, length-delimited fields. Neither authenticates data or prevents replay by itself.
+There is no framing layer. The input is not prefixed or modified with a domain label, version, composition identifier, mode, context, salt, nonce, length field, separator, or other metadata. No component hashes another component's output. All components independently receive the same original message bytes.
 
-All components receive the same canonical frame. The default is **frame v2**, which deliberately omits the composition/variant identifier so the BLAKE3-256 component is identical across pequalnpHash1, pequalnpHash2 and pequalnpHash3 when all message fields are identical.
+If an application needs domain separation, context, a salt, or a nonce, it must construct the complete message itself and pass that exact byte sequence to pequalnpHash. Those bytes are then ordinary message content, not hidden protocol metadata. For example, a caller may hash the literal UTF-8 bytes of `printf 'hello'` output, including or excluding the newline according to the caller's actual output.
 
-Frame v2 fields, in order:
-1. fixed ASCII label `pequalnpHash`;
-2. one-byte frame version (`2`);
-3. one-byte mode ID (0 deterministic, 1 salted, 2 nonce, 3 salt_nonce);
-4. context length (u32 big-endian) + context bytes;
-5. salt length (u32 big-endian) + salt bytes (zero if absent);
-6. nonce length (u32 big-endian) + nonce bytes (zero if absent);
-7. payload length (u64 big-endian) + payload bytes.
-
-An opt-in **legacy frame v1** inserts the one-byte variant ID (1, 2, 3) after the version byte. This compatibility mode restores variant-specific frames and therefore produces different BLAKE3 components across H1/H2/H3. It is disabled by default and exposed only as an advanced browser option; the native CLI accepts the undocumented compatibility switch `--include-variant-id`.
-
-Lengths are measured in octets. Mode and field presence MUST agree. The frame version makes the two layouts unambiguous. The raw marker and Multihash header are not part of the frame. Both layouts remain experimental and require cross-implementation test vectors before interoperability claims.
+The `24xN` marker, Multihash code, digest length, and CIDv1 header describe the resulting output only. They are never included in the bytes being hashed.
 
 ## Verification
 
-Parse the marker or Multihash code, enforce exact length, reconstruct the same frame from payload and stored metadata, compute every component independently, concatenate in normative order, and compare the complete digest. Never regenerate salt/nonce during verification.
+Parse the marker or Multihash code, enforce exact length, hash the exact original message bytes, compute every component independently, concatenate in normative order, and compare the complete digest. Never regenerate salt/nonce during verification.
 
 ## Security cautions
 
@@ -109,7 +93,7 @@ The browser calls the same Rust implementation compiled to WebAssembly. The loca
 
 ## Release gates
 
-Freeze frame v2 and publish vectors; independently reproduce component outputs; test all variants/modes and raw/CIDv1 round trips; reject malformed encodings; audit dependencies and licenses; obtain independent cryptographic review before production claims.
+Freeze the exact-message input rule and publish vectors; independently reproduce component outputs; test all variants/modes and raw/CIDv1 round trips; reject malformed encodings; audit dependencies and licenses; obtain independent cryptographic review before production claims.
 
 ## Browser detector and version identification
 
@@ -117,6 +101,6 @@ The browser laboratory exposes three tabs: Generate, Detect collision, and Ident
 
 The Identify version tab accepts a complete Raw envelope (24xN followed by hexadecimal digest bytes) or a CIDv1 Base32 string. Raw identification uses the explicit marker and enforces the exact digest length. CID identification validates CIDv1, the raw content codec, the project's Multihash code, the declared digest length, and exact input exhaustion. Unknown codes and malformed encodings are rejected rather than guessed. The custom Multihash codes remain experimental identifiers.
 
-The Detect collision tab accepts a trusted reference envelope and a candidate message. It parses the reference to identify H1/H2/H3, reconstructs the candidate frame using the supplied context and original mode metadata, computes the selected composition, and compares each component byte range independently. Salt and nonce values must be supplied exactly as used to create the reference; they cannot be recovered from a digest.
+The Detect collision tab accepts a trusted reference envelope and a candidate message. It parses the reference to identify H1/H2/H3, hashes the candidate's exact message bytes, computes the selected composition, and compares each component byte range independently. No hidden context, salt, or nonce is reconstructed; any such bytes must already be part of the candidate message.
 
 A matching component with other components differing is reported as a partial component match. It is evidence of matching component output for the tested candidate, not proof of intent, exploitability, or a collision in the complete composition. A complete match means every component and therefore the complete digest matches. The detector does not infer the original message from a digest and does not authenticate the reference's provenance.
