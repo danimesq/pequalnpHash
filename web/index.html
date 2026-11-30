@@ -5,6 +5,12 @@
 <link rel="stylesheet" href="./style.css"><script type="module" src="./app.js"></script>
 </head><body><main class="shell">
 <header><p class="eyebrow">EXPERIMENTAL CRYPTOGRAPHY LAB</p><h1>pequalnp<span>Hash</span></h1><p class="lede">Three parallel compositions. One canonical frame. Rust compiled to WebAssembly.</p></header>
+<nav class="tabbar" role="tablist" aria-label="Laboratory tools">
+<button type="button" class="tab-button active" id="tabGenerate" role="tab" aria-selected="true" aria-controls="generatePanel">Generate</button>
+<button type="button" class="tab-button" id="tabDetect" role="tab" aria-selected="false" aria-controls="detectPanel">Detect collision</button>
+<button type="button" class="tab-button" id="tabIdentify" role="tab" aria-selected="false" aria-controls="identifyPanel">Identify version</button>
+</nav>
+<div id="generatePanel" class="tab-panel" role="tabpanel" aria-labelledby="tabGenerate">
 <section class="panel">
 <label for="payload">Input message (UTF-8)</label><textarea id="payload" rows="7" spellcheck="false" placeholder="Type or paste a message..."></textarea>
 <div class="field"><label for="variant">Composition</label><select id="variant"><option value="1">pequalnpHash1 · 512-bit digest</option><option value="2">pequalnpHash2 · 1,280-bit digest</option><option value="3">pequalnpHash3 · 1,792-bit digest</option></select></div>
@@ -22,5 +28,31 @@
 <div id="componentLegend" class="component-legend hidden" aria-label="Digest component legend"></div>
 <p id="markHelp" class="hint hidden">Click a colored digest part to highlight it and inspect its algorithm and bit range.</p>
 <button id="copy" type="button" disabled>Copy complete output</button></section>
+</div>
+<section id="detectPanel" class="tab-panel hidden" role="tabpanel" aria-labelledby="tabDetect">
+<section class="panel">
+<h2>Partial-collision detector</h2>
+<p class="hint">Paste a trusted reference digest and the candidate message. Each component is compared independently.</p>
+<label for="detectReference">Reference digest (Raw 24xN or CIDv1 Base32)</label>
+<textarea id="detectReference" rows="4" spellcheck="false" placeholder="24x3... or baf..."></textarea>
+<label for="detectPayload">Candidate message (UTF-8)</label>
+<textarea id="detectPayload" rows="5" spellcheck="false" placeholder="Paste the message being claimed as equivalent..."></textarea>
+<div class="field"><label for="detectMode">Original input mode</label><select id="detectMode"><option value="deterministic">Deterministic</option><option value="salted">Salt</option><option value="nonce">Nonce</option><option value="salt_nonce">Salt + nonce</option></select></div>
+<div class="field"><label for="detectContext">Original context (UTF-8)</label><input id="detectContext" value="pequalnpHash/content"></div>
+<div id="detectSaltRow" class="field hidden"><label for="detectSalt">Original salt (hexadecimal)</label><input id="detectSalt" placeholder="Required for salted modes"></div>
+<div id="detectNonceRow" class="field hidden"><label for="detectNonce">Original nonce (UTF-8)</label><input id="detectNonce" placeholder="Required for nonce modes"></div>
+<button id="runDetect" class="primary" type="button" disabled>Compare components</button>
+<div id="detectResult" class="result-box" role="status" aria-live="polite">The comparison report will appear here.</div>
+<p class="hint">A component match is not proof of intentional attack. If other components differ, the complete composition has not collided.</p>
+</section></section>
+<section id="identifyPanel" class="tab-panel hidden" role="tabpanel" aria-labelledby="tabIdentify">
+<section class="panel">
+<h2>Version identifier</h2>
+<p class="hint">Paste a complete Raw envelope or CIDv1 Base32 string. Identification uses its explicit marker or Multihash code.</p>
+<label for="identifyInput">Hash or CID</label>
+<textarea id="identifyInput" rows="4" spellcheck="false" placeholder="24x1... or baf..."></textarea>
+<button id="runIdentify" class="primary" type="button">Identify version</button>
+<div id="identifyResult" class="result-box" role="status" aria-live="polite">Version information will appear here.</div>
+</section></section>
 <footer><p>Research software only. No post-quantum security claim. Never use as a password hash.</p><a href="README.md">Implementation notes</a></footer>
 </main></body></html>

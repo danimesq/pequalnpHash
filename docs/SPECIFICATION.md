@@ -107,3 +107,13 @@ The browser calls the same Rust implementation compiled to WebAssembly. The loca
 ## Release gates
 
 Freeze framing and publish vectors; independently reproduce component outputs; test all variants/modes and raw/CIDv1 round trips; reject malformed encodings; audit dependencies and licenses; obtain independent cryptographic review before production claims.
+
+## Browser detector and version identification
+
+The browser laboratory exposes three tabs: Generate, Detect collision, and Identify version.
+
+The Identify version tab accepts a complete Raw envelope (24xN followed by hexadecimal digest bytes) or a CIDv1 Base32 string. Raw identification uses the explicit marker and enforces the exact digest length. CID identification validates CIDv1, the raw content codec, the project's Multihash code, the declared digest length, and exact input exhaustion. Unknown codes and malformed encodings are rejected rather than guessed. The custom Multihash codes remain experimental identifiers.
+
+The Detect collision tab accepts a trusted reference envelope and a candidate message. It parses the reference to identify H1/H2/H3, reconstructs the candidate frame using the supplied context and original mode metadata, computes the selected composition, and compares each component byte range independently. Salt and nonce values must be supplied exactly as used to create the reference; they cannot be recovered from a digest.
+
+A matching component with other components differing is reported as a partial component match. It is evidence of matching component output for the tested candidate, not proof of intent, exploitability, or a collision in the complete composition. A complete match means every component and therefore the complete digest matches. The detector does not infer the original message from a digest and does not authenticate the reference's provenance.
