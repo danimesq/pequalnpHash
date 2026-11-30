@@ -194,18 +194,43 @@ function generateDigest() {
     const hasNonce = ["nonce", "salt_nonce"].includes(mode);
     const salt = selectedOptionalBytes("salt", hasSalt, true) || new Uint8Array();
     const nonce = selectedOptionalBytes("nonce", hasNonce) || new Uint8Array();
+    const context = encoder.encode($("context").value);
+    const payload = encoder.encode($("payload").value);
     const variant = Number($("variant").value);
+
+    // Keep the normative, previously working full-digest path authoritative.
+    // Profiling is observational: a timing failure must never prevent generation.
     const totalStart = performance.now();
-    const framed = prepare_frame_bytes(variant, mode, encoder.encode($("context").value), encoder.encode($("payload").value), salt, hasSalt, nonce, hasNonce);
-    const timings = [], components = [];
-    const names = DIGEST_PARTS[variant].map((part) => part.name);
-    for (let index = 0; index < names.length; index++) {
-      const start = performance.now();
-      components.push(hash_component_bytes(variant, index, framed));
-      timings.push({ name: names[index], duration: performance.now() - start });
+    lastDigest = hash_bytes(
+      variant, mode, context, payload, salt, hasSalt, nonce, hasNonce, "digest"
+    );
+    const totalDuration = performance.now() - totalStart;
+
+    try {
+      const framed = prepare_frame_bytes(
+        variant, mode, context, payload, salt, hasSalt, nonce, hasNonce
+      );
+      const timings = [], components = [];
+      const names = DIGEST_PARTS[variant].map((part) => part.name);
+      for (let index = 0; index < names.length; index++) {
+        const start = performance.now();
+        components.push(hash_component_bytes(variant, index, framed));
+        timings.push({ name: names[index], duration: performance.now() - start });
+      }
+
+      // Guard against timing helpers silently measuring a different composition.
+      const profiledDigest = new Uint8Array(
+        components.reduce((all, bytes) => all.concat(Array.from(bytes)), [])
+      );
+      const matches = profiledDigest.length === lastDigest.length &&
+        profiledDigest.every((byte, index) => byte === lastDigest[index]);
+      if (!matches) throw new Error("Profiled components differ from the reference digest.");
+      renderTimingRows(timings, totalDuration);
+    } catch (timingError) {
+      $("timingPanel").classList.add("hidden");
+      console.warn("Component timing unavailable; reference digest was generated successfully.", timingError);
     }
-    lastDigest = new Uint8Array(components.reduce((all, bytes) => all.concat(Array.from(bytes)), []));
-    renderTimingRows(timings, performance.now() - totalStart);
+
     lastVariant = variant;
     hasGenerated = true;
     renderOutput();
