@@ -1,0 +1,19 @@
+[package]
+name = "pequalnphash"
+version = "0.2.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Experimental parallel multi-hash compositions"
+
+[lib]
+name = "pequalnphash"
+path = "src/lib.rs"
+
+[dependencies]
+blake3 = "1.5"
+sha3 = "0.10"
+skein = "0.2"
+
+[[bin]]
+name = "pequalnp"
+path = "src/bin/pequalnp.rs"

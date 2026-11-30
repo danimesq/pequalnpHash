@@ -1,26 +1,25 @@
-# 🌈 Skein provider contract
+# 🌈 Skein implementation
 
-The browser app currently has no selected Skein npm dependency. Do not substitute the old `mtns-skein-hash-js` package without proving that it implements all required parameter sets: its published API documents a fixed string-oriented helper and does not establish Skein-512-512 or Skein-1024-1024 support.
+The browser does not load a separate JavaScript Skein package. Skein is provided
+by the RustCrypto `skein` crate in the root Rust implementation.
 
-A provider must expose a browser-safe API equivalent to:
+The required exact configurations are selected at compile time:
 
-```js
-async function skein(inputBytes, stateBits, outputBits) {
-  // Return Uint8Array with exactly outputBits / 8 bytes.
-}
-```
+- `Skein256_256`
+- `Skein512_512`
+- `Skein1024_1024`
 
-Required calls:
-- `skein(message, 256, 256)`
-- `skein(message, 512, 512)`
-- `skein(message, 1024, 1024)`
+The crate documents the Skein-256, Skein-512, and Skein-1024 state variants,
+arbitrary fixed output sizes, and an Apache-2.0 OR MIT license:
+https://docs.rs/skein/latest/skein/
 
-Acceptance criteria:
-1. Runs in modern browsers without Node built-ins or native addons.
-2. Is loaded from a pinned external npm CDN URL, not copied into this repository.
-3. Exposes the exact Skein 1.3 variants and digest lengths above.
-4. Passes official Skein 1.3 known-answer vectors, including Skein-1024-1024.
-5. Has a compatible license and an auditable upstream source.
-6. Includes independent cross-checks before the UI enables generation.
+The browser build compiles the same Rust source to `wasm32-unknown-unknown`.
+Run `./web/build-wasm.sh`; wasm-pack writes its generated JavaScript glue and
+`pequalnp_wasm_bg.wasm` into `web/pkg/`. GitHub Pages builds this package
+before deployment. There is no runtime crypto CDN dependency.
 
-Until all criteria pass, the UI must remain fail-closed. A partial BLAKE3/SHA3 result is never a pequalnpHash digest.
+This is an implementation choice, not a security certification. The release
+process still requires official Skein 1.3 known-answer vectors for all three
+exact configurations, independent cross-implementation checks, and an audit
+of dependency versions and licenses. Do not claim post-quantum security or
+production readiness.
