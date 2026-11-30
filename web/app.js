@@ -82,6 +82,7 @@ function selectedOptionalBytes(id, enabled, isHex = false) {
 let wasmReady = false;
 let lastDigest = null;
 let lastVariant = null;
+let completeOutput = "";
 const generateButton = $("generate");
 generateButton.disabled = true;
 
@@ -90,13 +91,24 @@ function renderOutput() {
   const format = $("format").value;
   if (format === "raw") {
     // Human-readable marker + hexadecimal digest. The marker is literal ASCII.
-    $("output").value = RAW_MARKERS[lastVariant] + bytesToHex(lastDigest);
+    completeOutput = RAW_MARKERS[lastVariant] + bytesToHex(lastDigest);
   } else {
     // CIDv1 binary structure rendered as Multibase base32-lowercase.
-    $("output").value = cidV1Base32(lastVariant, lastDigest);
+    completeOutput = cidV1Base32(lastVariant, lastDigest);
   }
+  renderOutputView();
   $("copy").disabled = false;
   $("status").textContent = `Digest: ${DIGEST_BITS[lastVariant].toLocaleString()} bits. Output: ${format === "raw" ? "Raw envelope (visible 24xN marker)" : "CIDv1 / raw codec / base32"}.`;
+}
+
+function renderOutputView() {
+  const truncated = $("displayMode").value === "truncated";
+  const keep = 24;
+  const value = truncated && completeOutput.length > keep * 2 + 1
+    ? `${completeOutput.slice(0, keep)}…${completeOutput.slice(-keep)}`
+    : completeOutput;
+  $("output").value = value;
+  $("output").dataset.truncated = String(truncated && value !== completeOutput);
 }
 
 try {
@@ -112,8 +124,10 @@ try {
 $("mode").addEventListener("change", updateMode);
 $("randomSalt").addEventListener("click", randomSalt);
 $("format").addEventListener("change", renderOutput);
+$("displayMode").addEventListener("change", renderOutputView);
 generateButton.addEventListener("click", () => {
   $("output").value = "";
+  completeOutput = "";
   $("copy").disabled = true;
   lastDigest = null;
   lastVariant = null;
@@ -138,7 +152,8 @@ generateButton.addEventListener("click", () => {
   }
 });
 $("copy").addEventListener("click", async () => {
-  await navigator.clipboard.writeText($("output").value);
-  $("status").textContent = "Complete output copied.";
+  // Always copy the complete canonical output, never the abbreviated preview.
+  await navigator.clipboard.writeText(completeOutput);
+  $("status").textContent = `Complete output copied (${completeOutput.length.toLocaleString()} characters).`;
 });
 updateMode();
