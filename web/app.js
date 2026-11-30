@@ -186,10 +186,144 @@ function generateDigest() {
   }
 }
 
+
+function readVarint(bytes, state) {
+  const start = state.offset;
+  let value = 0n, shift = 0n;
+  while (state.offset < bytes.length && state.offset - start < 10) {
+    const byte = bytes[state.offset++];
+    value |= BigInt(byte & 127) << shift;
+    if ((byte & 128) === 0) {
+      const encoded = [];
+      let n = value;
+      while (n >= 128n) { encoded.push(Number((n & 127n) | 128n)); n >>= 7n; }
+      encoded.push(Number(n));
+      const actual = Array.from(bytes.slice(start, state.offset));
+      if (encoded.length !== actual.length || encoded.some((v, i) => v !== actual[i])) throw new Error("Non-canonical varint.");
+      return value;
+    }
+    shift += 7n;
+  }
+  throw new Error("Invalid or truncated varint.");
+}
+function base32Decode(value) {
+  const alphabet = "abcdefghijklmnopqrstuvwxyz234567";
+  let acc = 0, bits = 0;
+  const out = [];
+  for (const char of value.toLowerCase()) {
+    const digit = alphabet.indexOf(char);
+    if (digit < 0) throw new Error("CID must use unpadded base32-lowercase.");
+    acc = (acc << 5) | digit; bits += 5;
+    if (bits >= 8) { bits -= 8; out.push((acc >>> bits) & 255); }
+  }
+  if (bits > 0 && (acc & ((1 << bits) - 1)) !== 0) throw new Error("Invalid base32 padding bits.");
+  return Uint8Array.from(out);
+}
+function parseReference(value) {
+  const text = value.trim();
+  if (/^24x[123]/i.test(text)) {
+    const match = text.match(/^(24x[123])([0-9a-f]+)$/i);
+    if (!match) throw new Error("Malformed Raw envelope. Expected 24xN followed by hexadecimal digest bytes.");
+    const variant = Number(match[1].slice(-1));
+    const digest = hexToBytes(match[2]);
+    if (digest.length !== DIGEST_BITS[variant] / 8) throw new Error("Raw digest length conflicts with its marker.");
+    return { variant, digest, format: "Raw" };
+  }
+  if (!text.startsWith("b")) throw new Error("Unsupported encoding. Use Raw 24xN or CIDv1 Base32 beginning with b.");
+  const cid = base32Decode(text.slice(1)), state = { offset: 0 };
+  const version = readVarint(cid, state), codec = readVarint(cid, state);
+  if (version !== 1n) throw new Error("CID is not CIDv1.");
+  if (codec !== 85n) throw new Error("CID content codec is not raw (0x55).");
+  const code = readVarint(cid, state), length = readVarint(cid, state);
+  const byCode = { 0x310241: 1, 0x310242: 2, 0x310243: 3 };
+  const variant = byCode[Number(code)];
+  if (!variant) throw new Error("Unknown Multihash code. No supported pequalnpHash version identified.");
+  if (length !== BigInt(DIGEST_BITS[variant] / 8)) throw new Error("Multihash length conflicts with the identified version.");
+  if (cid.length - state.offset !== Number(length)) throw new Error("CID is truncated or contains trailing bytes.");
+  return { variant, digest: cid.slice(state.offset), format: "CIDv1" };
+}
+function setActiveTab(tab) {
+  const entries = [["Generate","generatePanel","tabGenerate"],["Detect","detectPanel","tabDetect"],["Identify","identifyPanel","tabIdentify"]];
+  for (const [name,panel,button] of entries) {
+    const active = name === tab;
+    $(panel).classList.toggle("hidden", !active);
+    $(button).classList.toggle("active", active);
+    $(button).setAttribute("aria-selected", String(active));
+  }
+}
+$("tabGenerate").addEventListener("click", () => setActiveTab("Generate"));
+$("tabDetect").addEventListener("click", () => setActiveTab("Detect"));
+$("tabIdentify").addEventListener("click", () => setActiveTab("Identify"));
+function updateDetectMode() {
+  const mode = $("detectMode").value;
+  $("detectSaltRow").classList.toggle("hidden", !["salted","salt_nonce"].includes(mode));
+  $("detectNonceRow").classList.toggle("hidden", !["nonce","salt_nonce"].includes(mode));
+}
+$("detectMode").addEventListener("change", updateDetectMode);
+$("runIdentify").addEventListener("click", () => {
+  const result = $("identifyResult");
+  try {
+    const parsed = parseReference($("identifyInput").value);
+    result.textContent = "Identified pequalnpHash" + parsed.variant + " · " + DIGEST_BITS[parsed.variant].toLocaleString() + "-bit digest · " + parsed.format + ". Metadata and digest length are consistent.";
+    result.classList.remove("error");
+  } catch (error) {
+    result.textContent = "Could not identify version: " + error.message;
+    result.classList.add("error");
+  }
+});
+$("runDetect").addEventListener("click", () => {
+  const result = $("detectResult");
+  try {
+    if (!wasmReady) throw new Error("Rust/WASM module is not ready.");
+    const reference = parseReference($("detectReference").value);
+    const variant = reference.variant, mode = $("detectMode").value;
+    const hasSalt = ["salted","salt_nonce"].includes(mode), hasNonce = ["nonce","salt_nonce"].includes(mode);
+    const salt = selectedOptionalBytes("detectSalt", hasSalt, true);
+    const nonce = selectedOptionalBytes("detectNonce", hasNonce);
+    if (hasSalt && !salt) throw new Error("The original salt is required.");
+    if (hasNonce && !nonce) throw new Error("The original nonce is required.");
+    const actual = hash_bytes(variant, mode, encoder.encode($("detectContext").value),
+      encoder.encode($("detectPayload").value), salt || new Uint8Array(), hasSalt,
+      nonce || new Uint8Array(), hasNonce, "digest");
+    const parts = DIGEST_PARTS[variant].map((part) => {
+      const from = part.start / 8, to = part.end / 8;
+      const expected = reference.digest.slice(from, to), candidate = actual.slice(from, to);
+      const same = expected.length === candidate.length && expected.every((b,i) => b === candidate[i]);
+      return { ...part, same };
+    });
+    const fullMatch = parts.every((part) => part.same);
+    result.replaceChildren();
+    const heading = document.createElement("strong");
+    heading.textContent = fullMatch ? "Complete pequalnpHash" + variant + " digest matches." : "Component comparison complete. Full digest differs.";
+    result.append(heading);
+    const list = document.createElement("ul");
+    for (const part of parts) {
+      const item = document.createElement("li");
+      item.className = part.same ? "match" : "mismatch";
+      item.textContent = part.name + ": " + (part.same ? "MATCH" : "DIFFERENT") + " · " + part.bits + " bits · [" + part.start + ", " + part.end + ")";
+      list.append(item);
+    }
+    result.append(list);
+    const note = document.createElement("p");
+    note.textContent = fullMatch
+      ? "The candidate reproduces every component for the supplied mode and metadata."
+      : parts.some((part) => part.same)
+        ? "Partial component match detected. This is consistent with a component-level collision, but does not establish intent or prove a practical attack."
+        : "No component matched. The candidate does not reproduce any complete component digest.";
+    result.append(note);
+    result.classList.remove("error");
+  } catch (error) {
+    result.textContent = "Comparison failed: " + error.message;
+    result.classList.add("error");
+  }
+});
+$("runDetect").disabled = true;
+
 try {
   await init();
   wasmReady = true;
   generateButton.disabled = false;
+  $("runDetect").disabled = false;
   $("status").textContent = "Rust/WASM loaded locally. All three compositions are ready.";
 } catch (error) {
   generateButton.disabled = true;
@@ -219,3 +353,4 @@ $("copy").addEventListener("click", async () => {
   $("status").textContent = `Complete output copied (${completeOutput.length.toLocaleString()} characters).`;
 });
 updateMode();
+updateDetectMode();
