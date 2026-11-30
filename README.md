@@ -1,6 +1,6 @@
 # 🌈 pequalnpHash
 
-Experimental parallel multi-hash compositions and Multihash envelopes.
+Experimental parallel multi-hash compositions and CIDv1 output.
 
 > Research software, not a reviewed cryptographic standard. No claim of post-quantum security, formal proof, or production readiness.
 
@@ -31,13 +31,19 @@ Each component hashes the same canonical framed input independently. Digests are
 | pequalnpHash2 | BLAKE3-256 || Skein-512-512 || SHA3-512 | 1,280 bits |
 | pequalnpHash3 | BLAKE3-256 || SHA3-512 || Skein-1024-1024 | 1,792 bits |
 
-The bit counts above describe the concatenated digest only, excluding Raw or Multihash envelope metadata.
+The bit counts above describe the concatenated digest only, excluding Raw or CID envelope metadata.
 
 ## 🌈 Output formats
 
 Normal / Raw output displays the literal ASCII marker `24xN` followed by the digest in hexadecimal.
 
-The second output option is a complete CIDv1, rendered as Multibase base32-lowercase (`baf...`). It uses the `raw` content codec (0x55) and embeds the project's Multihash code, digest length, and complete digest. The proposed codes `0x310241`, `0x310242`, and `0x310243` are experimental project identifiers, not public registry assignments. IPFS nodes will not necessarily recognize this custom hash.
+The second output option is a complete CIDv1, rendered as Multibase base32-lowercase (`baf...`). It uses the `raw` content codec (0x55) and embeds the project's experimental Multihash code, digest length, and complete digest. The proposed codes `0x310241`, `0x310242`, and `0x310243` are experimental project identifiers, not public registry assignments. IPFS nodes will not necessarily recognize this custom hash.
+
+## 🌈 Interactive digest map
+
+In **Normal / Raw + Complete** view, click any colored digest segment to highlight the corresponding component and inspect its algorithm, output size, and half-open bit range. The `24xN` marker is shown separately because it is envelope metadata, not part of the digest. The component map follows the exact concatenation order in the specification. CIDv1 output is not segmented this way because its visible Base32 characters encode the entire CID envelope rather than directly exposing component boundaries.
+
+Truncated preview remains a plain abbreviated representation. Copy always retrieves the complete canonical output, never the preview.
 
 ## 🌈 Modes and framing
 

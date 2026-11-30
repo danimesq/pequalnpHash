@@ -5,6 +5,24 @@ const $ = (id) => document.getElementById(id);
 const encoder = new TextEncoder();
 const modes = ["deterministic", "salted", "nonce", "salt_nonce"];
 const DIGEST_BITS = { 1: 512, 2: 1280, 3: 1792 };
+// Component offsets are normative bit ranges from docs/SPECIFICATION.md.
+const DIGEST_PARTS = {
+  1: [
+    { name: "BLAKE3-256", bits: 256, start: 0, end: 256, color: "part-a" },
+    { name: "Skein-256-256", bits: 256, start: 256, end: 512, color: "part-b" }
+  ],
+  2: [
+    { name: "BLAKE3-256", bits: 256, start: 0, end: 256, color: "part-a" },
+    { name: "Skein-512-512", bits: 512, start: 256, end: 768, color: "part-b" },
+    { name: "SHA3-512", bits: 512, start: 768, end: 1280, color: "part-c" }
+  ],
+  3: [
+    { name: "BLAKE3-256", bits: 256, start: 0, end: 256, color: "part-a" },
+    { name: "SHA3-512", bits: 512, start: 256, end: 768, color: "part-b" },
+    { name: "Skein-1024-1024", bits: 1024, start: 768, end: 1792, color: "part-c" }
+  ]
+};
+
 function hexToBytes(value) {
   const clean = value.trim().replace(/^0x/i, "");
   if (clean.length % 2 || !/^[0-9a-f]*$/i.test(clean)) throw new Error("Salt must be even-length hexadecimal.");
@@ -45,25 +63,43 @@ function selectedOptionalBytes(id, enabled, isHex = false) {
   return isHex ? hexToBytes(value) : encoder.encode(value);
 }
 
-// Keep the digest separate from its presentation. Changing the output format
-// re-encodes this exact digest and never recomputes a salted/nonce-based hash.
+// Keep the digest separate from its presentation. Changing format never re-hashes.
 let wasmReady = false;
 let lastDigest = null;
 let lastVariant = null;
 let completeOutput = "";
+let selectedPart = null;
 const generateButton = $("generate");
 generateButton.disabled = true;
+
+function setSelectedPart(index) {
+  selectedPart = selectedPart === index ? null : index;
+  renderOutputView();
+}
+
+function renderLegend(parts) {
+  const legend = $("componentLegend");
+  legend.replaceChildren();
+  parts.forEach((part, index) => {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.className = `legend-item ${part.color}${selectedPart === index ? " selected" : ""}`;
+    item.setAttribute("aria-pressed", String(selectedPart === index));
+    item.textContent = `${part.name} · ${part.bits} bits · [${part.start}, ${part.end})`;
+    item.addEventListener("click", () => setSelectedPart(index));
+    legend.append(item);
+  });
+}
 
 function renderOutput() {
   if (!lastDigest || lastVariant === null) return;
   const format = $("format").value;
+  selectedPart = null;
   if (format === "raw") {
-    // Human-readable marker + hexadecimal digest. The marker is literal ASCII.
     const rawEnvelope = encode_digest(lastVariant, lastDigest, "raw");
     const marker = new TextDecoder().decode(rawEnvelope.slice(0, 4));
     completeOutput = marker + bytesToHex(rawEnvelope.slice(4));
   } else {
-    // Rust encodes CIDv1; the browser only applies the Multibase base32 text wrapper.
     completeOutput = cidV1Base32(encode_digest(lastVariant, lastDigest, "cidv1"));
   }
   renderOutputView();
@@ -72,13 +108,62 @@ function renderOutput() {
 }
 
 function renderOutputView() {
-  const truncated = $("displayMode").value === "truncated";
-  const keep = 24;
-  const value = truncated && completeOutput.length > keep * 2 + 1
-    ? `${completeOutput.slice(0, keep)}…${completeOutput.slice(-keep)}`
-    : completeOutput;
-  $("output").value = value;
-  $("output").dataset.truncated = String(truncated && value !== completeOutput);
+  const output = $("output");
+  const legend = $("componentLegend");
+  const help = $("markHelp");
+  output.replaceChildren();
+  if (!completeOutput) {
+    output.textContent = "Generated output appears here.";
+    legend.classList.add("hidden");
+    help.classList.add("hidden");
+    return;
+  }
+
+  const isRaw = $("format").value === "raw";
+  const isTruncated = $("displayMode").value === "truncated";
+  const canMark = isRaw && !isTruncated && lastVariant !== null;
+
+  if (isTruncated && completeOutput.length > 49) {
+    output.textContent = `${completeOutput.slice(0, 24)}…${completeOutput.slice(-24)}`;
+  } else if (canMark) {
+    // Keep the four-character 24xN marker separate from the actual digest parts.
+    const marker = document.createElement("span");
+    marker.className = "raw-marker";
+    marker.textContent = completeOutput.slice(0, 4);
+    output.append(marker);
+
+    let hexOffset = 4;
+    DIGEST_PARTS[lastVariant].forEach((part, index) => {
+      const hexLength = part.bits / 4;
+      const segment = document.createElement("button");
+      segment.type = "button";
+      segment.className = `digest-part ${part.color}${selectedPart === index ? " selected" : ""}`;
+      segment.textContent = completeOutput.slice(hexOffset, hexOffset + hexLength);
+      segment.setAttribute("aria-label", `${part.name}, ${part.bits} bits, digest bit range ${part.start} to ${part.end}. Click to highlight.`);
+      segment.setAttribute("aria-pressed", String(selectedPart === index));
+      segment.addEventListener("click", () => setSelectedPart(index));
+      segment.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          setSelectedPart(index);
+        }
+      });
+      output.append(segment);
+      hexOffset += hexLength;
+    });
+    renderLegend(DIGEST_PARTS[lastVariant]);
+  } else {
+    output.textContent = completeOutput;
+  }
+
+  const showLegend = canMark;
+  legend.classList.toggle("hidden", !showLegend);
+  help.classList.toggle("hidden", !showLegend);
+  if (selectedPart !== null && showLegend) {
+    const part = DIGEST_PARTS[lastVariant][selectedPart];
+    $("status").textContent = `Marked ${part.name}: ${part.bits} bits, digest range [${part.start}, ${part.end}).`;
+  }
+  output.dataset.truncated = String(isTruncated);
 }
 
 try {
@@ -96,8 +181,9 @@ $("randomSalt").addEventListener("click", randomSalt);
 $("format").addEventListener("change", renderOutput);
 $("displayMode").addEventListener("change", renderOutputView);
 generateButton.addEventListener("click", () => {
-  $("output").value = "";
+  $("output").replaceChildren();
   completeOutput = "";
+  selectedPart = null;
   $("copy").disabled = true;
   lastDigest = null;
   lastVariant = null;
@@ -110,7 +196,6 @@ generateButton.addEventListener("click", () => {
     const salt = selectedOptionalBytes("salt", hasSalt, true) || new Uint8Array();
     const nonce = selectedOptionalBytes("nonce", hasNonce) || new Uint8Array();
     const variant = Number($("variant").value);
-    // Ask WASM for the digest only. Output encodings are presentation layers.
     lastDigest = hash_bytes(
       variant, mode, encoder.encode($("context").value),
       encoder.encode($("payload").value), salt, hasSalt, nonce, hasNonce, "digest"
@@ -122,7 +207,6 @@ generateButton.addEventListener("click", () => {
   }
 });
 $("copy").addEventListener("click", async () => {
-  // Always copy the complete canonical output, never the abbreviated preview.
   await navigator.clipboard.writeText(completeOutput);
   $("status").textContent = `Complete output copied (${completeOutput.length.toLocaleString()} characters).`;
 });
