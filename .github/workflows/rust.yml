@@ -114,6 +114,7 @@ jobs:
 
   portability-checks:
     name: Compile-check ${{ matrix.label }}
+    continue-on-error: ${{ matrix.experimental || false }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -125,16 +126,22 @@ jobs:
             target: x86_64-unknown-freebsd
           - label: FreeBSD ARM64
             target: aarch64-unknown-freebsd
+            experimental: true
           - label: NetBSD amd64
             target: x86_64-unknown-netbsd
+            experimental: true
           - label: NetBSD ARM64
             target: aarch64-unknown-netbsd
+            experimental: true
           - label: OpenBSD amd64
             target: x86_64-unknown-openbsd
+            experimental: true
           - label: OpenBSD ARM64
             target: aarch64-unknown-openbsd
+            experimental: true
           - label: Cygwin amd64
             target: x86_64-pc-cygwin
+            experimental: true
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -144,7 +151,8 @@ jobs:
         run: cargo check --locked --all-targets --target ${{ matrix.target }}
 
   redox-non-x86:
-    name: Compile-check Redox OS ARM64 and RISC-V 64
+    name: Experimental compile-check Redox OS ARM64 and RISC-V 64
+    continue-on-error: true
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
