@@ -13,8 +13,8 @@ const DIGEST_PARTS = {
   ],
   2: [
     { name: "BLAKE3-256", bits: 256, start: 0, end: 256, color: "part-a" },
-    { name: "Skein-512-512", bits: 512, start: 256, end: 768, color: "part-b" },
-    { name: "SHA3-512", bits: 512, start: 768, end: 1280, color: "part-c" }
+    { name: "SHA3-512", bits: 512, start: 256, end: 768, color: "part-b" },
+    { name: "Skein-512-512", bits: 512, start: 768, end: 1280, color: "part-c" }
   ],
   3: [
     { name: "BLAKE3-256", bits: 256, start: 0, end: 256, color: "part-a" },
