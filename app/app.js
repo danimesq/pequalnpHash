@@ -424,9 +424,54 @@ generateButton.addEventListener("click", () => {
 $("variant").addEventListener("change", () => {
   if (hasGenerated) generateDigest();
 });
+// Copy the complete generated value, not the shortened or colorized presentation.
+async function copyTextToClipboard(value) {
+  // The Clipboard API requires a secure context and may be unavailable in embedded browsers.
+  if (navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(value);
+      return;
+    } catch (error) {
+      // Fall through to the legacy selection-based copy method.
+    }
+  }
+
+  // Compatibility fallback for browsers/webviews without Clipboard API access.
+  const textarea = document.createElement("textarea");
+  textarea.value = value;
+  textarea.setAttribute("readonly", "");
+  textarea.style.position = "fixed";
+  textarea.style.top = "0";
+  textarea.style.left = "-9999px";
+  textarea.style.opacity = "0";
+  document.body.append(textarea);
+  textarea.focus();
+  textarea.select();
+  textarea.setSelectionRange(0, textarea.value.length);
+
+  let copied = false;
+  try {
+    copied = document.execCommand("copy");
+  } finally {
+    textarea.remove();
+  }
+  if (!copied) {
+    throw new Error("Clipboard access was denied by this browser. Select and copy the output manually.");
+  }
+}
+
 $("copy").addEventListener("click", async () => {
-  await navigator.clipboard.writeText(completeOutput);
-  $("status").textContent = `Complete output copied (${completeOutput.length.toLocaleString()} characters).`;
+  if (!completeOutput) return;
+  const button = $("copy");
+  button.disabled = true;
+  try {
+    await copyTextToClipboard(completeOutput);
+    $("status").textContent = `Complete output copied (${completeOutput.length.toLocaleString()} characters).`;
+  } catch (error) {
+    $("status").textContent = `Copy failed: ${error.message || error}`;
+  } finally {
+    button.disabled = false;
+  }
 });
 updateMode();
 updateDetectMode();
