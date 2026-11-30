@@ -45,11 +45,13 @@ $("generate").addEventListener("click", () => {
   try {
     const mode = $("mode").value;
     if (!modes.includes(mode)) throw new Error("Unknown mode.");
-    const salt = selectedOptionalBytes("salt", ["salted", "salt_nonce"].includes(mode), true);
-    const nonce = selectedOptionalBytes("nonce", ["nonce", "salt_nonce"].includes(mode));
+    const hasSalt = ["salted", "salt_nonce"].includes(mode);
+    const hasNonce = ["nonce", "salt_nonce"].includes(mode);
+    const salt = selectedOptionalBytes("salt", hasSalt, true) || new Uint8Array();
+    const nonce = selectedOptionalBytes("nonce", hasNonce) || new Uint8Array();
     const result = hash_bytes(
       Number($("variant").value), mode, encoder.encode($("context").value),
-      encoder.encode($("payload").value), salt, nonce, $("format").value
+      encoder.encode($("payload").value), salt, hasSalt, nonce, hasNonce, $("format").value
     );
     $("output").value = bytesToHex(result);
     $("copy").disabled = false;
