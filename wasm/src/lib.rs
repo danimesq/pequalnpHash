@@ -33,3 +33,17 @@ pub fn hash_bytes(
         });
     result.map_err(|e| JsValue::from_str(&e.to_string()))
 }
+
+
+/// Encode an already-computed digest without hashing the input again.
+#[wasm_bindgen]
+pub fn encode_digest(variant: u8, digest_bytes: &[u8], format: &str) -> Result<Vec<u8>, JsValue> {
+    let variant = parse_variant(variant)?;
+    let result = match format {
+        "raw" => encode_raw(variant, digest_bytes),
+        "multihash" => encode_multihash(variant, digest_bytes),
+        "cidv1" => pequalnphash::encode_cidv1_raw(variant, digest_bytes),
+        _ => Err(pequalnphash::Error::InvalidRawMarker),
+    };
+    result.map_err(|e| JsValue::from_str(&e.to_string()))
+}
