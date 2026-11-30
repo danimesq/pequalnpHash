@@ -18,6 +18,7 @@
 <div id="saltRow" class="field hidden"><label for="salt">Salt (hexadecimal)</label><div class="inline"><input id="salt" placeholder="hexadecimal salt"><button id="randomSalt" type="button">Generate random salt</button></div></div>
 <div id="nonceRow" class="field hidden"><label for="nonce">Nonce (UTF-8)</label><input id="nonce" placeholder="Caller-managed unique value"></div>
 <div class="field"><label for="context">Context (UTF-8)</label><input id="context" value="pequalnpHash/content"></div>
+<details class="advanced-options"><summary>Advanced framing options</summary><label class="toggle-row"><input id="includeVariantId" type="checkbox"> Include composition identifier in hash input (legacy frame v1)</label><p class="hint">Off by default. Enabling this restores the older behavior, where pequalnpHash1/2/3 produce different BLAKE3 components for the same message.</p></details>
 <div class="notice"><strong>Experimental implementation.</strong> Hashes do not authenticate authorship or prevent replay. Do not use for password storage.</div>
 <button id="generate" class="primary" type="button" disabled>Generate digest</button><p id="status" role="status">Loading local Rust/WASM module...</p>
 </section>
