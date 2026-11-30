@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -78,7 +79,7 @@ jobs:
           targets: ${{ matrix.target }}
       - uses: taiki-e/install-action@cross
       - name: Build release CLI
-        run: cross build --locked --release --bin pequalnphash --target ${{ matrix.target }}
+        run: cross build --release --bin pequalnphash --target ${{ matrix.target }}
       - name: Package target binary
         run: |
           mkdir -p dist
@@ -102,6 +103,8 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
       - name: Install Android NDK
         run: sdkmanager "ndk;27.2.12479018"
       - uses: dtolnay/rust-toolchain@stable
@@ -110,11 +113,11 @@ jobs:
       - name: Build Android ARM64 executable
         run: |
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang"
-          cargo build --locked --release --bin pequalnphash --target aarch64-linux-android
+          cargo build --release --bin pequalnphash --target aarch64-linux-android
       - name: Build Android ARMv7 executable
         run: |
           export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi24-clang"
-          cargo build --locked --release --bin pequalnphash --target armv7-linux-androideabi
+          cargo build --release --bin pequalnphash --target armv7-linux-androideabi
       - name: Package Termux binaries
         run: |
           mkdir -p dist/arm64 dist/armv7
