@@ -62,6 +62,10 @@ See [Performance and deployment viability](docs/PERFORMANCE_AND_VIABILITY.md) fo
 
 Iroh's existing blob protocol relies on BLAKE3-specific verified-streaming and range-proof capabilities. The proposed integration is to retain BLAKE3 for Iroh transport verification and use pequalnpHash as a separately authenticated application/content identity, rather than assuming H1/H2/H3 can directly replace BLAKE3 inside iroh-blobs.
 
+## 🌈 Backup-embedded cryptography
+
+pequalnpHash is one half of the **backup-embedded cryptography** philosophy shared with [pequalnpSign](https://github.com/danimesq/pequalnpSign): embed multiple independent cryptographic representations so long-lived artifacts do not depend on one algorithm alone. Hash provides integrity/content-identity redundancy; Sign explores authenticity redundancy through composite signatures. See [the shared design rationale](docs/BACKUP_EMBEDDED_CRYPTOGRAPHY.md).
+
 ## 🌈 Motivation and security
 
 The project explores algorithm diversity and larger concatenated outputs amid uncertainty about future cryptanalytic capabilities. The Riemann hypothesis, P versus NP, quantum algorithms and practical cryptanalysis are distinct topics. A hypothetical P = NP result would not automatically make every primitive practically breakable; consequences depend on the actual algorithms, polynomial degrees, constants and assumptions.
