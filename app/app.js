@@ -337,7 +337,11 @@ try {
 
 $("mode").addEventListener("change", updateMode);
 $("randomSalt").addEventListener("click", randomSalt);
-$("format").addEventListener("change", renderOutput);
+$("format").addEventListener("change", () => {
+  // Keep Raw-only controls in sync even before the first digest is generated.
+  $("componentColorControl").classList.toggle("hidden", $("format").value !== "raw");
+  renderOutput();
+});
 $("displayMode").addEventListener("change", renderOutputView);
 $("showLegend").addEventListener("change", renderOutputView);
 generateButton.addEventListener("click", () => {
