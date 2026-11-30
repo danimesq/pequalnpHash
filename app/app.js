@@ -1,5 +1,6 @@
 // The browser calls the Rust/WASM reference implementation. No hash code lives here.
-import init, { hash_bytes, encode_digest } from "./pkg/pequalnp_wasm.js";
+// Load generated bindings inside the guarded initializer so import failures are reported in the UI.
+let init, hash_bytes, encode_digest;
 
 const $ = (id) => document.getElementById(id);
 const encoder = new TextEncoder();
@@ -324,6 +325,10 @@ $("runDetect").addEventListener("click", () => {
 $("runDetect").disabled = true;
 
 try {
+  const wasm = await import("./pkg/pequalnp_wasm.js");
+  init = wasm.default;
+  hash_bytes = wasm.hash_bytes;
+  encode_digest = wasm.encode_digest;
   await init();
   wasmReady = true;
   generateButton.disabled = false;
@@ -331,7 +336,7 @@ try {
   $("status").textContent = "Rust/WASM loaded locally. All three compositions are ready.";
 } catch (error) {
   generateButton.disabled = true;
-  $("status").textContent = `WASM unavailable: ${error.message}. The site build must publish ./pkg/pequalnp_wasm.js and its .wasm binary.`;
+  $("status").textContent = `WASM unavailable: ${error.message || error}. Check the Network panel for ./pkg/pequalnp_wasm.js and ./pkg/pequalnp_wasm_bg.wasm; reload after the deployment finishes.`;
 }
 
 $("mode").addEventListener("change", updateMode);
