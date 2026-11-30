@@ -38,6 +38,12 @@ The UnixFS profile uses CIDv1, balanced layout, 256 KiB fixed-size chunks, raw l
 
 The browser currently emits CIDv1 with the raw codec (0x55) and labels it explicitly. UnixFS file DAG generation is exposed by the native CLI.
 
+## 🌈 Kubo / IPFS interoperability
+
+See [Kubo/IPFS interoperability: CIDv1, raw blocks and UnixFS](docs/KUBO_IPFS_INTEROPERABILITY.md) for the feasibility assessment, the custom-Multihash compatibility blocker, the proposed Kubo integration path and the required conformance test matrix.
+
+**Current status:** CIDv1 and UnixFS formats are structurally compatible with Kubo's data model, but stock Kubo support for pequalnpHash's experimental Multihash codes has not been demonstrated. Do not claim native Kubo interoperability until raw-block verification and UnixFS conformance tests pass against a named Kubo version.
+
 ## 🌈 Three constructions
 
 | Variant | Output order | Digest size |
