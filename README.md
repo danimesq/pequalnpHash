@@ -16,7 +16,7 @@ Build and test:
 ```bash
 cargo test --all-targets
 cargo run --bin pequalnp -- 1 "hello" raw
-./web/build-wasm.sh
+bash ./web/build-wasm.sh
 ```
 
 The generated WASM JavaScript glue and binary are placed in `web/pkg/` by the build script and by CI before Pages deployment.
@@ -25,15 +25,17 @@ The generated WASM JavaScript glue and binary are placed in `web/pkg/` by the bu
 
 Each component hashes the same canonical framed input independently. Digests are concatenated in the exact order below, with no separators or per-component headers.
 
-| Variant | Output order | Digest |
+| Variant | Output order | Digest size |
 |---|---|---:|
-| pequalnpHash1 | BLAKE3-256 || Skein-256-256 | 64 bytes |
-| pequalnpHash2 | BLAKE3-256 || Skein-512-512 || SHA3-512 | 160 bytes |
-| pequalnpHash3 | BLAKE3-256 || SHA3-512 || Skein-1024-1024 | 224 bytes |
+| pequalnpHash1 | BLAKE3-256 || Skein-256-256 | 512 bits |
+| pequalnpHash2 | BLAKE3-256 || Skein-512-512 || SHA3-512 | 1,280 bits |
+| pequalnpHash3 | BLAKE3-256 || SHA3-512 || Skein-1024-1024 | 1,792 bits |
+
+The bit counts above describe the concatenated digest only, excluding Raw or Multihash envelope metadata.
 
 ## 🌈 Output formats
 
-Raw output prepends ASCII `24xN` to the complete digest. Multihash encodes the proposed code, digest length, and full digest; it omits the ASCII marker.
+Raw output prepends ASCII `24xN` to the complete digest. Multihash encodes the proposed code, digest length in octets, and full digest; it omits the ASCII marker.
 
 Codes `0x310241`, `0x310242`, and `0x310243` are project-proposed identifiers, not public registry assignments.
 
