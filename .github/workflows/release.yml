@@ -5,6 +5,12 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      tag_name:
+        description: Release tag to create, for example v0.3.0
+        required: true
+        default: v0.3.0
+        type: string
 
 permissions:
   contents: read
@@ -148,8 +154,13 @@ jobs:
       - name: Publish release and upload binaries
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG_NAME: ${{ github.ref_name }}
+          TAG_NAME: ${{ inputs.tag_name || github.ref_name }}
         run: |
+          # Manual runs create the requested tag on the selected branch before publishing.
+          if ! git rev-parse "refs/tags/$TAG_NAME" >/dev/null 2>&1; then
+            git tag "$TAG_NAME"
+            git push origin "$TAG_NAME"
+          fi
           gh release create "$TAG_NAME" dist/* \
             --title "pequalnpHash $TAG_NAME" \
             --generate-notes \
