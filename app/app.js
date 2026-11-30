@@ -1,6 +1,6 @@
 // The browser calls the Rust/WASM reference implementation. No hash code lives here.
 // Load generated bindings inside the guarded initializer so import failures are reported in the UI.
-let init, hash_bytes, encode_digest, prepare_frame_bytes, hash_component_bytes;
+let init, hash_bytes, hash_bytes_with_variant_id, encode_digest, prepare_frame_bytes, prepare_frame_bytes_with_variant_id, hash_component_bytes;
 
 const $ = (id) => document.getElementById(id);
 const encoder = new TextEncoder();
@@ -201,15 +201,16 @@ function generateDigest() {
     // Keep the normative, previously working full-digest path authoritative.
     // Profiling is observational: a timing failure must never prevent generation.
     const totalStart = performance.now();
-    lastDigest = hash_bytes(
-      variant, mode, context, payload, salt, hasSalt, nonce, hasNonce, "digest"
-    );
+    const includeVariantId = $("includeVariantId").checked;
+    const hashFunction = includeVariantId ? hash_bytes_with_variant_id : hash_bytes;
+    const hashArgs = [variant, mode, context, payload, salt, hasSalt, nonce, hasNonce, "digest"];
+    lastDigest = includeVariantId ? hashFunction(...hashArgs, true) : hashFunction(...hashArgs);
     const totalDuration = performance.now() - totalStart;
 
     try {
-      const framed = prepare_frame_bytes(
-        variant, mode, context, payload, salt, hasSalt, nonce, hasNonce
-      );
+      const frameFunction = includeVariantId ? prepare_frame_bytes_with_variant_id : prepare_frame_bytes;
+      const frameArgs = [variant, mode, context, payload, salt, hasSalt, nonce, hasNonce];
+      const framed = includeVariantId ? frameFunction(...frameArgs, true) : frameFunction(...frameArgs);
       const timings = [], components = [];
       const names = DIGEST_PARTS[variant].map((part) => part.name);
       for (let index = 0; index < names.length; index++) {
@@ -342,9 +343,14 @@ $("runDetect").addEventListener("click", () => {
     const nonce = selectedOptionalBytes("detectNonce", hasNonce);
     if (hasSalt && !salt) throw new Error("The original salt is required.");
     if (hasNonce && !nonce) throw new Error("The original nonce is required.");
-    const actual = hash_bytes(variant, mode, encoder.encode($("detectContext").value),
-      encoder.encode($("detectPayload").value), salt || new Uint8Array(), hasSalt,
-      nonce || new Uint8Array(), hasNonce, "digest");
+    const detectContext = encoder.encode($("detectContext").value);
+    const detectPayload = encoder.encode($("detectPayload").value);
+    const includeVariantId = $("includeVariantId").checked;
+    const detectArgs = [variant, mode, detectContext, detectPayload, salt || new Uint8Array(), hasSalt,
+      nonce || new Uint8Array(), hasNonce, "digest"];
+    const actual = includeVariantId
+      ? hash_bytes_with_variant_id(...detectArgs, true)
+      : hash_bytes(...detectArgs);
     const parts = DIGEST_PARTS[variant].map((part) => {
       const from = part.start / 8, to = part.end / 8;
       const expected = reference.digest.slice(from, to), candidate = actual.slice(from, to);
@@ -382,14 +388,16 @@ $("runDetect").disabled = true;
 try {
   // Bust stale GitHub Pages/browser caches when the generated WASM bindings change.
   const wasmModuleUrl = new URL("./pkg/pequalnp_wasm.js", import.meta.url);
-  wasmModuleUrl.searchParams.set("v", "component-timing-1");
+  wasmModuleUrl.searchParams.set("v", "frame-v2-variant-option-1");
   const wasm = await import(wasmModuleUrl.href);
   init = wasm.default;
   hash_bytes = wasm.hash_bytes;
+  hash_bytes_with_variant_id = wasm.hash_bytes_with_variant_id;
   encode_digest = wasm.encode_digest;
   prepare_frame_bytes = wasm.prepare_frame_bytes;
+  prepare_frame_bytes_with_variant_id = wasm.prepare_frame_bytes_with_variant_id;
   hash_component_bytes = wasm.hash_component_bytes;
-  if (!prepare_frame_bytes || !hash_component_bytes) {
+  if (!prepare_frame_bytes || !prepare_frame_bytes_with_variant_id || !hash_bytes_with_variant_id || !hash_component_bytes) {
     throw new Error("The deployed WASM package is outdated: component timing exports are missing.");
   }
   await init();
