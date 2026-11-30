@@ -1,0 +1,33 @@
+//! Thin browser bindings; all cryptographic work lives in the root Rust crate.
+use wasm_bindgen::prelude::*;
+use pequalnphash::{digest, encode_multihash, encode_raw, Input, Mode, Variant};
+
+fn parse_variant(value: u8) -> Result<Variant, JsValue> {
+    match value { 1=>Ok(Variant::Hash1),2=>Ok(Variant::Hash2),3=>Ok(Variant::Hash3),_=>Err(JsValue::from_str("variant must be 1, 2, or 3")) }
+}
+fn parse_mode(value: &str) -> Result<Mode, JsValue> {
+    match value { "deterministic"=>Ok(Mode::Deterministic),"salted"=>Ok(Mode::Salted),"nonce"=>Ok(Mode::Nonce),"salt_nonce"=>Ok(Mode::SaltNonce),_=>Err(JsValue::from_str("unknown operation mode")) }
+}
+
+/// Hash byte arrays. Presence flags preserve the distinction between an absent
+/// field and a present-but-empty salt or nonce.
+#[wasm_bindgen]
+pub fn hash_bytes(
+    variant: u8, mode: &str, context: &[u8], payload: &[u8],
+    salt: &[u8], has_salt: bool, nonce: &[u8], has_nonce: bool, format: &str
+) -> Result<Vec<u8>, JsValue> {
+    let variant = parse_variant(variant)?;
+    let mode = parse_mode(mode)?;
+    let input = Input {
+        context, payload,
+        salt: if has_salt { Some(salt) } else { None },
+        nonce: if has_nonce { Some(nonce) } else { None },
+    };
+    let result = digest(variant, mode, &input)
+        .and_then(|d| match format {
+            "raw" => encode_raw(variant, &d),
+            "multihash" => encode_multihash(variant, &d),
+            _ => Err(pequalnphash::Error::InvalidRawMarker),
+        });
+    result.map_err(|e| JsValue::from_str(&e.to_string()))
+}
