@@ -25,8 +25,10 @@ pub fn hash_bytes(
     };
     let result = digest(variant, mode, &input)
         .and_then(|d| match format {
+            "digest" => Ok(d),
             "raw" => encode_raw(variant, &d),
             "multihash" => encode_multihash(variant, &d),
+            "cidv1" => pequalnphash::encode_cidv1_raw(variant, &d),
             _ => Err(pequalnphash::Error::InvalidRawMarker),
         });
     result.map_err(|e| JsValue::from_str(&e.to_string()))
