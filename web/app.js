@@ -192,6 +192,7 @@ function readVarint(bytes, state) {
   let value = 0n, shift = 0n;
   while (state.offset < bytes.length && state.offset - start < 10) {
     const byte = bytes[state.offset++];
+    if (shift >= 64n || (shift === 63n && byte > 1)) throw new Error("Varint exceeds 64 bits.");
     value |= BigInt(byte & 127) << shift;
     if ((byte & 128) === 0) {
       const encoded = [];
@@ -207,6 +208,7 @@ function readVarint(bytes, state) {
   throw new Error("Invalid or truncated varint.");
 }
 function base32Decode(value) {
+  if (value !== value.toLowerCase()) throw new Error("CID base32 must be lowercase.");
   const alphabet = "abcdefghijklmnopqrstuvwxyz234567";
   let acc = 0, bits = 0;
   const out = [];
@@ -221,7 +223,7 @@ function base32Decode(value) {
 }
 function parseReference(value) {
   const text = value.trim();
-  if (/^24x[123]/i.test(text)) {
+  if (/^24x[123]/.test(text)) {
     const match = text.match(/^(24x[123])([0-9a-f]+)$/i);
     if (!match) throw new Error("Malformed Raw envelope. Expected 24xN followed by hexadecimal digest bytes.");
     const variant = Number(match[1].slice(-1));
