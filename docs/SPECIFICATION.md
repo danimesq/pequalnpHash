@@ -78,17 +78,20 @@ Offsets are shown in bits:
 
 Salt is normally random and public; store it for verification. Nonce is caller-supplied and needs a defined uniqueness scope. They are separate typed, length-delimited fields. Neither authenticates data or prevents replay by itself.
 
-All components receive the same canonical frame. Proposed frame v1 fields, in order:
-1. fixed ASCII label `pequalnpHash`;
-2. one-byte frame version;
-3. one-byte variant ID (1, 2, 3);
-4. one-byte mode ID (0 deterministic, 1 salted, 2 nonce, 3 salt_nonce);
-5. context length (u32 big-endian) + context bytes;
-6. salt length (u32 big-endian) + salt bytes (zero if absent);
-7. nonce length (u32 big-endian) + nonce bytes (zero if absent);
-8. payload length (u64 big-endian) + payload bytes.
+All components receive the same canonical frame. The default is **frame v2**, which deliberately omits the composition/variant identifier so the BLAKE3-256 component is identical across pequalnpHash1, pequalnpHash2 and pequalnpHash3 when all message fields are identical.
 
-Lengths are measured in octets. Mode and field presence MUST agree. This framing proposal needs cross-implementation vectors before it is frozen as interoperable v1. The raw marker and Multihash header are not part of the frame.
+Frame v2 fields, in order:
+1. fixed ASCII label `pequalnpHash`;
+2. one-byte frame version (`2`);
+3. one-byte mode ID (0 deterministic, 1 salted, 2 nonce, 3 salt_nonce);
+4. context length (u32 big-endian) + context bytes;
+5. salt length (u32 big-endian) + salt bytes (zero if absent);
+6. nonce length (u32 big-endian) + nonce bytes (zero if absent);
+7. payload length (u64 big-endian) + payload bytes.
+
+An opt-in **legacy frame v1** inserts the one-byte variant ID (1, 2, 3) after the version byte. This compatibility mode restores variant-specific frames and therefore produces different BLAKE3 components across H1/H2/H3. It is disabled by default and exposed only as an advanced browser option; the native CLI accepts the undocumented compatibility switch `--include-variant-id`.
+
+Lengths are measured in octets. Mode and field presence MUST agree. The frame version makes the two layouts unambiguous. The raw marker and Multihash header are not part of the frame. Both layouts remain experimental and require cross-implementation test vectors before interoperability claims.
 
 ## Verification
 
@@ -106,7 +109,7 @@ The browser calls the same Rust implementation compiled to WebAssembly. The loca
 
 ## Release gates
 
-Freeze framing and publish vectors; independently reproduce component outputs; test all variants/modes and raw/CIDv1 round trips; reject malformed encodings; audit dependencies and licenses; obtain independent cryptographic review before production claims.
+Freeze frame v2 and publish vectors; independently reproduce component outputs; test all variants/modes and raw/CIDv1 round trips; reject malformed encodings; audit dependencies and licenses; obtain independent cryptographic review before production claims.
 
 ## Browser detector and version identification
 
