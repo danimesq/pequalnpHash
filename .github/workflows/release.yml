@@ -59,9 +59,71 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  cross-linux:
+    name: Build ${{ matrix.target }}
+    needs: validate
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - arm-unknown-linux-gnueabihf
+          - armv7-unknown-linux-gnueabihf
+          - aarch64-unknown-linux-gnu
+          - riscv64gc-unknown-linux-gnu
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: taiki-e/install-action@cross
+      - name: Build release CLI
+        run: cross build --locked --release --bin pequalnphash --target ${{ matrix.target }}
+      - name: Package target binary
+        run: |
+          mkdir -p dist
+          cp target/${{ matrix.target }}/release/pequalnphash dist/
+          tar -czf pequalnphash-${{ matrix.target }}.tar.gz -C dist pequalnphash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pequalnphash-${{ matrix.target }}
+          path: pequalnphash-*.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  android-termux:
+    name: Build Android / Termux ARM64
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - name: Build Android ARM64 executable
+        env:
+          CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER: aarch64-linux-android24-clang
+        run: cargo build --locked --release --bin pequalnphash --target aarch64-linux-android
+      - name: Package Termux binary
+        run: |
+          mkdir -p dist
+          cp target/aarch64-linux-android/release/pequalnphash dist/
+          tar -czf pequalnpHash-android-aarch64-termux.tar.gz -C dist pequalnphash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pequalnphash-android-aarch64-termux
+          path: pequalnpHash-android-aarch64-termux.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
   publish:
     name: Publish GitHub Release
-    needs: build
+    needs: [build, cross-linux, android-termux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
