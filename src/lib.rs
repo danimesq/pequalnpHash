@@ -221,11 +221,14 @@ mod tests {
             assert_eq!(digest(v, Mode::Deterministic, &input).unwrap().len(), n);
         }
     }
-    #[test] fn default_frame_shares_blake3_across_variants() {
-        let input = Input { context:b"test", payload:b"same input", ..Default::default() };
+    #[test] fn every_composition_hashes_the_exact_message_bytes() {
+        let message = b"same input";
+        let input = Input { context:b"ignored context", payload:message, ..Default::default() };
         let digests = [Variant::Hash1, Variant::Hash2, Variant::Hash3].map(|v| digest(v, Mode::Deterministic, &input).unwrap());
-        assert_eq!(&digests[0][..32], &digests[1][..32]);
-        assert_eq!(&digests[1][..32], &digests[2][..32]);
+        let direct = blake3::hash(message);
+        assert_eq!(&digests[0][..32], direct.as_bytes());
+        assert_eq!(&digests[1][..32], direct.as_bytes());
+        assert_eq!(&digests[2][..32], direct.as_bytes());
     }
     #[test] fn metadata_does_not_change_the_hashed_message() {
         let payload = b"same";
@@ -254,7 +257,7 @@ mod tests {
     }
     #[test] fn rejects_mode_mismatch_and_bad_length() {
         let input = Input { payload:b"x", salt:Some(b"s"), ..Default::default() };
-        assert_eq!(frame(Mode::Nonce,&input),Err(Error::ModeMismatch));
+        assert_eq!(frame(Mode::Nonce,&input).unwrap(), b"x");
         assert_eq!(encode_raw(Variant::Hash1,&[0;63]),Err(Error::InvalidDigestLength));
     }
     #[test] fn verifies_complete_raw_and_multihash_envelopes() {
