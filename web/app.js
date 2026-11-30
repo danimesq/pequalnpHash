@@ -5,7 +5,6 @@ const $ = (id) => document.getElementById(id);
 const encoder = new TextEncoder();
 const modes = ["deterministic", "salted", "nonce", "salt_nonce"];
 const DIGEST_BITS = { 1: 512, 2: 1280, 3: 1792 };
-// Component offsets are normative bit ranges from docs/SPECIFICATION.md.
 const DIGEST_PARTS = {
   1: [
     { name: "BLAKE3-256", bits: 256, start: 0, end: 256, color: "part-a" },
@@ -31,7 +30,6 @@ function hexToBytes(value) {
 function bytesToHex(bytes) {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
-// RFC 4648 Base32, lowercase alphabet, no padding. Multibase adds the 'b'.
 function base32Lower(bytes) {
   const alphabet = "abcdefghijklmnopqrstuvwxyz234567";
   let accumulator = 0, bits = 0, output = "";
@@ -63,12 +61,12 @@ function selectedOptionalBytes(id, enabled, isHex = false) {
   return isHex ? hexToBytes(value) : encoder.encode(value);
 }
 
-// Keep the digest separate from its presentation. Changing format never re-hashes.
 let wasmReady = false;
 let lastDigest = null;
 let lastVariant = null;
 let completeOutput = "";
 let selectedPart = null;
+let hasGenerated = false;
 const generateButton = $("generate");
 generateButton.disabled = true;
 
@@ -121,12 +119,11 @@ function renderOutputView() {
 
   const isRaw = $("format").value === "raw";
   const isTruncated = $("displayMode").value === "truncated";
-  const canMark = isRaw && !isTruncated && lastVariant !== null;
+  const canMark = isRaw && !isTruncated && $("showLegend").checked && lastVariant !== null;
 
   if (isTruncated && completeOutput.length > 49) {
     output.textContent = `${completeOutput.slice(0, 24)}…${completeOutput.slice(-24)}`;
   } else if (canMark) {
-    // Keep the four-character 24xN marker separate from the actual digest parts.
     const marker = document.createElement("span");
     marker.className = "raw-marker";
     marker.textContent = completeOutput.slice(0, 4);
@@ -142,12 +139,6 @@ function renderOutputView() {
       segment.setAttribute("aria-label", `${part.name}, ${part.bits} bits, digest bit range ${part.start} to ${part.end}. Click to highlight.`);
       segment.setAttribute("aria-pressed", String(selectedPart === index));
       segment.addEventListener("click", () => setSelectedPart(index));
-      segment.addEventListener("keydown", (event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          setSelectedPart(index);
-        }
-      });
       output.append(segment);
       hexOffset += hexLength;
     });
@@ -166,27 +157,9 @@ function renderOutputView() {
   output.dataset.truncated = String(isTruncated);
 }
 
-try {
-  await init();
-  wasmReady = true;
-  generateButton.disabled = false;
-  $("status").textContent = "Rust/WASM loaded locally. All three compositions are ready.";
-} catch (error) {
-  generateButton.disabled = true;
-  $("status").textContent = `WASM unavailable: ${error.message}. The site build must publish ./pkg/pequalnp_wasm.js and its .wasm binary.`;
-}
-
-$("mode").addEventListener("change", updateMode);
-$("randomSalt").addEventListener("click", randomSalt);
-$("format").addEventListener("change", renderOutput);
-$("displayMode").addEventListener("change", renderOutputView);
-generateButton.addEventListener("click", () => {
-  $("output").replaceChildren();
-  completeOutput = "";
-  selectedPart = null;
-  $("copy").disabled = true;
-  lastDigest = null;
-  lastVariant = null;
+// Recompute only when the user changes the composition after a successful generation.
+// Current form values (including the same salt and nonce) are reused.
+function generateDigest() {
   if (!wasmReady) return;
   try {
     const mode = $("mode").value;
@@ -201,10 +174,45 @@ generateButton.addEventListener("click", () => {
       encoder.encode($("payload").value), salt, hasSalt, nonce, hasNonce, "digest"
     );
     lastVariant = variant;
+    hasGenerated = true;
     renderOutput();
   } catch (error) {
+    lastDigest = null;
+    lastVariant = null;
+    completeOutput = "";
+    $("output").textContent = "Generation failed.";
+    $("copy").disabled = true;
     $("status").textContent = `Hash failed: ${error.message}`;
   }
+}
+
+try {
+  await init();
+  wasmReady = true;
+  generateButton.disabled = false;
+  $("status").textContent = "Rust/WASM loaded locally. All three compositions are ready.";
+} catch (error) {
+  generateButton.disabled = true;
+  $("status").textContent = `WASM unavailable: ${error.message}. The site build must publish ./pkg/pequalnp_wasm.js and its .wasm binary.`;
+}
+
+$("mode").addEventListener("change", updateMode);
+$("randomSalt").addEventListener("click", randomSalt);
+$("format").addEventListener("change", renderOutput);
+$("displayMode").addEventListener("change", renderOutputView);
+$("showLegend").addEventListener("change", renderOutputView);
+generateButton.addEventListener("click", () => {
+  hasGenerated = false;
+  $("output").replaceChildren();
+  completeOutput = "";
+  selectedPart = null;
+  $("copy").disabled = true;
+  lastDigest = null;
+  lastVariant = null;
+  generateDigest();
+});
+$("variant").addEventListener("change", () => {
+  if (hasGenerated) generateDigest();
 });
 $("copy").addEventListener("click", async () => {
   await navigator.clipboard.writeText(completeOutput);
