@@ -9,7 +9,8 @@ use sha3::{Digest as Sha3Digest, Sha3_512};
 use skein::{Digest as SkeinDigest, Skein1024_1024, Skein256_256, Skein512_512};
 
 const DOMAIN: &[u8] = b"pequalnpHash";
-pub const FRAME_VERSION: u8 = 1;
+pub const FRAME_VERSION: u8 = 2;
+pub const LEGACY_FRAME_VERSION: u8 = 1;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(u8)]
@@ -78,13 +79,20 @@ fn push_u64(out: &mut Vec<u8>, n: usize) -> Result<(), Error> {
     out.extend_from_slice(&n.to_be_bytes()); Ok(())
 }
 
-/// Build the proposed frame v1. Salt and nonce presence must match the mode.
+/// Build the default canonical frame v2, which omits the composition identifier.
+/// Salt and nonce presence must match the mode.
 pub fn frame(variant: Variant, mode: Mode, input: &Input<'_>) -> Result<Vec<u8>, Error> {
+    frame_with_variant_id(variant, mode, input, false)
+}
+
+/// Build a canonical frame, optionally including the composition identifier.
+/// `include_variant_id = true` selects legacy frame v1; false selects frame v2.
+pub fn frame_with_variant_id(variant: Variant, mode: Mode, input: &Input<'_>, include_variant_id: bool) -> Result<Vec<u8>, Error> {
     if Mode::from_fields(input.salt, input.nonce)? != mode { return Err(Error::ModeMismatch); }
     let mut out = Vec::with_capacity(DOMAIN.len() + input.context.len() + input.payload.len() + 32);
     out.extend_from_slice(DOMAIN);
-    out.push(FRAME_VERSION);
-    out.push(variant as u8);
+    out.push(if include_variant_id { LEGACY_FRAME_VERSION } else { FRAME_VERSION });
+    if include_variant_id { out.push(variant as u8); }
     out.push(mode as u8);
     push_u32(&mut out, input.context.len())?;
     out.extend_from_slice(input.context);
@@ -115,7 +123,12 @@ pub fn digest_component(variant: Variant, component: usize, framed: &[u8]) -> Re
 
 /// Compute the full parallel composition. No component is fed another digest.
 pub fn digest(variant: Variant, mode: Mode, input: &Input<'_>) -> Result<Vec<u8>, Error> {
-    let framed = frame(variant, mode, input)?;
+    digest_with_variant_id(variant, mode, input, false)
+}
+
+/// Compute a composition using frame v2 by default, or legacy frame v1 when requested.
+pub fn digest_with_variant_id(variant: Variant, mode: Mode, input: &Input<'_>, include_variant_id: bool) -> Result<Vec<u8>, Error> {
+    let framed = frame_with_variant_id(variant, mode, input, include_variant_id)?;
     let mut out = Vec::with_capacity(variant.digest_len());
     out.extend_from_slice(blake3::hash(&framed).as_bytes());
     match variant {
@@ -235,6 +248,15 @@ mod tests {
             let input = Input { context:b"test", payload:b"abc", ..Default::default() };
             assert_eq!(digest(v, Mode::Deterministic, &input).unwrap().len(), n);
         }
+    }
+    #[test] fn default_frame_shares_blake3_across_variants() {
+        let input = Input { context:b"test", payload:b"same input", ..Default::default() };
+        let digests = [Variant::Hash1, Variant::Hash2, Variant::Hash3].map(|v| digest(v, Mode::Deterministic, &input).unwrap());
+        assert_eq!(&digests[0][..32], &digests[1][..32]);
+        assert_eq!(&digests[1][..32], &digests[2][..32]);
+        let legacy = [Variant::Hash1, Variant::Hash2, Variant::Hash3].map(|v| digest_with_variant_id(v, Mode::Deterministic, &input, true).unwrap());
+        assert_ne!(&legacy[0][..32], &legacy[1][..32]);
+        assert_ne!(&legacy[1][..32], &legacy[2][..32]);
     }
     #[test] fn all_four_modes_are_distinct_frames() {
         let payload = b"same";
