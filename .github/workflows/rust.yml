@@ -121,10 +121,16 @@ jobs:
             target: x86_64-unknown-redox
           - label: FreeBSD amd64
             target: x86_64-unknown-freebsd
+          - label: FreeBSD ARM64
+            target: aarch64-unknown-freebsd
           - label: NetBSD amd64
             target: x86_64-unknown-netbsd
+          - label: NetBSD ARM64
+            target: aarch64-unknown-netbsd
           - label: OpenBSD amd64
             target: x86_64-unknown-openbsd
+          - label: OpenBSD ARM64
+            target: aarch64-unknown-openbsd
           - label: Cygwin amd64
             target: x86_64-pc-cygwin
     steps:
@@ -134,3 +140,14 @@ jobs:
           targets: ${{ matrix.target }}
       - name: Compile crate for target
         run: cargo check --locked --all-targets --target ${{ matrix.target }}
+
+  redox-arm64:
+    name: Compile-check Redox OS ARM64
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: rust-src
+      - name: Compile with the nightly-built standard library
+        run: cargo +nightly check -Z build-std=std,panic_abort --locked --all-targets --target aarch64-unknown-redox
