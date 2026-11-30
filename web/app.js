@@ -1,15 +1,11 @@
 // The browser calls the Rust/WASM reference implementation. No hash code lives here.
-import init, { hash_bytes } from "./pkg/pequalnp_wasm.js";
+import init, { hash_bytes, encode_digest } from "./pkg/pequalnp_wasm.js";
 
 const $ = (id) => document.getElementById(id);
 const encoder = new TextEncoder();
 const modes = ["deterministic", "salted", "nonce", "salt_nonce"];
 const DIGEST_BITS = { 1: 512, 2: 1280, 3: 1792 };
 const RAW_MARKERS = { 1: "24x1", 2: "24x2", 3: "24x3" };
-// CIDv1 content codec 0x55 means raw bytes, not dag-pb.
-const CIDV1_VERSION = 1;
-const RAW_CODEC = 0x55;
-
 function hexToBytes(value) {
   const clean = value.trim().replace(/^0x/i, "");
   if (clean.length % 2 || !/^[0-9a-f]*$/i.test(clean)) throw new Error("Salt must be even-length hexadecimal.");
@@ -17,22 +13,6 @@ function hexToBytes(value) {
 }
 function bytesToHex(bytes) {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-function encodeVarint(value) {
-  const bytes = [];
-  let n = BigInt(value);
-  while (n >= 0x80n) {
-    bytes.push(Number((n & 0x7fn) | 0x80n));
-    n >>= 7n;
-  }
-  bytes.push(Number(n));
-  return bytes;
-}
-function concatBytes(...parts) {
-  const output = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
-  let offset = 0;
-  for (const part of parts) { output.set(part, offset); offset += part.length; }
-  return output;
 }
 // RFC 4648 Base32, lowercase alphabet, no padding. Multibase adds the 'b'.
 function base32Lower(bytes) {
@@ -49,19 +29,8 @@ function base32Lower(bytes) {
   if (bits > 0) output += alphabet[(accumulator << (5 - bits)) & 31];
   return output;
 }
-function cidV1Base32(variant, digest) {
-  const multihashCode = 0x310240n + BigInt(variant);
-  const multihash = concatBytes(
-    Uint8Array.from(encodeVarint(multihashCode)),
-    Uint8Array.from(encodeVarint(digest.length)),
-    digest
-  );
-  const cid = concatBytes(
-    Uint8Array.from(encodeVarint(CIDV1_VERSION)),
-    Uint8Array.from(encodeVarint(RAW_CODEC)),
-    multihash
-  );
-  return "b" + base32Lower(cid);
+function cidV1Base32(cidBytes) {
+  return "b" + base32Lower(cidBytes);
 }
 function updateMode() {
   const mode = $("mode").value;
@@ -91,10 +60,12 @@ function renderOutput() {
   const format = $("format").value;
   if (format === "raw") {
     // Human-readable marker + hexadecimal digest. The marker is literal ASCII.
-    completeOutput = RAW_MARKERS[lastVariant] + bytesToHex(lastDigest);
+    const rawEnvelope = encode_digest(lastVariant, lastDigest, "raw");
+    const marker = new TextDecoder().decode(rawEnvelope.slice(0, 4));
+    completeOutput = marker + bytesToHex(rawEnvelope.slice(4));
   } else {
-    // CIDv1 binary structure rendered as Multibase base32-lowercase.
-    completeOutput = cidV1Base32(lastVariant, lastDigest);
+    // Rust encodes CIDv1; the browser only applies the Multibase base32 text wrapper.
+    completeOutput = cidV1Base32(encode_digest(lastVariant, lastDigest, "cidv1"));
   }
   renderOutputView();
   $("copy").disabled = false;
