@@ -141,6 +141,30 @@ Sources:
 
 Iroh's design is not a finding that every application should use only BLAKE3. It is a deliberate optimization of a protocol around the properties of one hash function. Iroh's own DAG discussion describes how other identifiers can be mapped to BLAKE3 blobs and then independently verified at the application/IPLD layer.
 
+### Extending the same pattern to IPFS Kubo and rust-ipfs
+
+The same separation can be used with IPFS implementations, including Kubo and rust-ipfs, without requiring their blockstores or networking protocols to understand a new Multihash algorithm immediately.
+
+The key is to distinguish the **native operational CID** from the **full pequalnpHash identity**:
+
+1. **Operational CIDv1:** create a normal CIDv1 for the stored/transferred block using BLAKE3 as its Multihash. Kubo or rust-ipfs can use this identifier only where the specific implementation, version and configuration support BLAKE3 Multihashes. This support must be tested; it must not be assumed for stock builds.
+2. **Full pequalnpHash CIDv1:** independently compute the selected H1/H2/H3 digest over the precisely defined content and preserve its complete CID, including its Multihash code and full digest, as secondary metadata.
+3. **Authenticated association:** store a signed or otherwise authenticated record binding the operational BLAKE3 CID to the full pequalnpHash CID, along with the codec, byte length, hash profile/version and canonicalization rules.
+4. **Later verification:** when requested, retrieve the content through its operational BLAKE3 CID, verify the received bytes using that BLAKE3 Multihash, then recompute H1/H2/H3 and compare the result with the preserved full pequalnpHash CID.
+
+This gives existing IPFS stacks a familiar content-addressing key while retaining the richer identifier for future audits, migration or independent verification. The full pequalnpHash CID is not being used as the blockstore key in this arrangement; it is a durable secondary identity. That distinction avoids pretending that Kubo or rust-ipfs can validate an unfamiliar Multihash just because the CID is stored in metadata.
+
+**Important implementation details:**
+
+- CIDv1 is a container format; it does not make every Multihash code automatically supported by every implementation.
+- BLAKE3 Multihash support must be checked in the exact Kubo/rust-ipfs version, including block verification, blockstore keys, DAG traversal, Bitswap, gateways and CAR import/export. If unsupported, use a supported BLAKE3 integration or a separate application-level index rather than silently substituting another hash.
+- Both CIDs must refer to the same explicitly defined bytes and codec semantics. A raw-block CID and a UnixFS root CID identify different layers of a DAG and must not be conflated.
+- The association record must be authenticated or anchored in a trusted manifest. Otherwise an attacker could replace the secondary pequalnpHash CID while leaving the valid BLAKE3-addressed block untouched.
+- Preserve the complete pequalnpHash CID byte-for-byte, not merely its digest string. Its version, codec, Multihash code and digest length are part of its identity.
+- This design does not make the full pequalnpHash digest incrementally verifiable through BLAKE3/Bao proofs. Full H1/H2/H3 verification still requires the complete relevant payload unless a separate proof construction is designed.
+
+This is therefore a practical compatibility strategy for Kubo and rust-ipfs, not a claim that either project already supports pequalnpHash natively. A later implementation could add native Multihash support and use the full pequalnpHash CID directly, but that is a separate integration project with its own interoperability tests.
+
 ### Recommended pequalnpHash + Iroh architecture
 
 Do not try to force H1/H2/H3 directly into iroh-blobs' existing BLAKE3 protocol.
