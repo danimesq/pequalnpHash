@@ -1,5 +1,5 @@
 //! pequalnpHash native command-line interface.
-use pequalnphash::{digest, digest_with_variant_id, encode_raw, Input, Mode, Variant};
+use pequalnphash::{digest_with_variant_id, encode_raw, Input, Mode, Variant};
 use std::{env, fs, path::{Path, PathBuf}, process};
 
 fn hex(bytes: &[u8]) -> String { bytes.iter().map(|byte| format!("{byte:02x}")).collect() }
