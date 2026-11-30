@@ -31,6 +31,7 @@ jobs:
           ./target/release/pequalnphash --help
           ./target/release/pequalnphash hash --variant 1 --text "release binary smoke test" --format raw
           ./target/release/pequalnphash hash --variant 3 --text "release binary smoke test" --format cid --codec unixfs
+
   wasm:
     runs-on: ubuntu-latest
     steps:
@@ -43,3 +44,93 @@ jobs:
         run: wasm-pack build wasm --target web --release --out-dir ../app/pkg --out-name pequalnp_wasm
       - name: Verify generated WASM
         run: test -s app/pkg/pequalnp_wasm_bg.wasm
+
+  cross-linux:
+    name: Cross-build ${{ matrix.label }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Linux ARM hard-float (armhf / ARMv6)
+            target: arm-unknown-linux-gnueabihf
+          - label: Linux ARMv7 hard-float
+            target: armv7-unknown-linux-gnueabihf
+          - label: Linux ARM64
+            target: aarch64-unknown-linux-gnu
+          - label: Linux RISC-V 64
+            target: riscv64gc-unknown-linux-gnu
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: taiki-e/install-action@cross
+      - name: Build release CLI
+        run: cross build --locked --release --bin pequalnphash --target ${{ matrix.target }}
+      - name: Package target binary
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp "target/${{ matrix.target }}/release/pequalnphash" dist/
+          tar -czf "pequalnphash-${{ matrix.target }}.tar.gz" -C dist pequalnphash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pequalnphash-${{ matrix.target }}
+          path: pequalnphash-*.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  android-termux:
+    name: Android / Termux ARM64
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - name: Build Android ARM64 executable
+        env:
+          CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER: aarch64-linux-android24-clang
+        run: cargo build --locked --release --bin pequalnphash --target aarch64-linux-android
+      - name: Package Termux binary
+        run: |
+          mkdir -p dist
+          cp target/aarch64-linux-android/release/pequalnphash dist/
+          tar -czf pequalnphash-android-aarch64-termux.tar.gz -C dist pequalnphash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pequalnphash-android-aarch64-termux
+          path: pequalnphash-android-aarch64-termux.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  portability-checks:
+    name: Compile-check ${{ matrix.label }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Redox OS amd64
+            target: x86_64-unknown-redox
+          - label: FreeBSD amd64
+            target: x86_64-unknown-freebsd
+          - label: NetBSD amd64
+            target: x86_64-unknown-netbsd
+          - label: OpenBSD amd64
+            target: x86_64-unknown-openbsd
+          - label: Cygwin amd64
+            target: x86_64-pc-cygwin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Compile crate for target
+        run: cargo check --locked --all-targets --target ${{ matrix.target }}
