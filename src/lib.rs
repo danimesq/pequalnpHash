@@ -79,25 +79,12 @@ fn push_u64(out: &mut Vec<u8>, n: usize) -> Result<(), Error> {
 
 /// Build the single canonical frame shared by every composition.
 /// Salt and nonce presence must match the mode.
-pub fn frame(mode: Mode, input: &Input<'_>) -> Result<Vec<u8>, Error> {
-    if Mode::from_fields(input.salt, input.nonce)? != mode { return Err(Error::ModeMismatch); }
-    let mut out = Vec::with_capacity(DOMAIN.len() + input.context.len() + input.payload.len() + 32);
-    out.extend_from_slice(DOMAIN);
-    out.push(mode as u8);
-    push_u32(&mut out, input.context.len())?;
-    out.extend_from_slice(input.context);
-    let salt = input.salt.unwrap_or(&[]);
-    push_u32(&mut out, salt.len())?;
-    out.extend_from_slice(salt);
-    let nonce = input.nonce.unwrap_or(&[]);
-    push_u32(&mut out, nonce.len())?;
-    out.extend_from_slice(nonce);
-    push_u64(&mut out, input.payload.len())?;
-    out.extend_from_slice(input.payload);
-    Ok(out)
+/// Return the exact message bytes. No metadata or framing is added.
+pub fn frame(_mode: Mode, input: &Input<'_>) -> Result<Vec<u8>, Error> {
+    Ok(input.payload.to_vec())
 }
 
-/// Compute one independent component over the shared canonical frame.
+/// Compute one independent component directly over the original message bytes.
 pub fn digest_component(variant: Variant, component: usize, framed: &[u8]) -> Result<Vec<u8>, Error> {
     let result = match (variant, component) {
         (_, 0) => blake3::hash(framed).as_bytes().to_vec(),
@@ -111,7 +98,7 @@ pub fn digest_component(variant: Variant, component: usize, framed: &[u8]) -> Re
     Ok(result)
 }
 
-/// Compute the full parallel composition. No component is fed another digest.
+/// Compute the full parallel composition. Every component hashes the exact message bytes independently.
 pub fn digest(variant: Variant, mode: Mode, input: &Input<'_>) -> Result<Vec<u8>, Error> {
     let framed = frame(mode, input)?;
     let mut out = Vec::with_capacity(variant.digest_len());
@@ -240,7 +227,7 @@ mod tests {
         assert_eq!(&digests[0][..32], &digests[1][..32]);
         assert_eq!(&digests[1][..32], &digests[2][..32]);
     }
-    #[test] fn all_four_modes_are_distinct_frames() {
+    #[test] fn metadata_does_not_change_the_hashed_message() {
         let payload = b"same";
         let a = Input { payload, ..Default::default() };
         let b = Input { payload, salt:Some(b"s"), ..Default::default() };
@@ -252,7 +239,7 @@ mod tests {
             frame(Mode::Nonce,&c).unwrap(),
             frame(Mode::SaltNonce,&d).unwrap(),
         ];
-        for i in 0..4 { for j in i+1..4 { assert_ne!(frames[i],frames[j]); } }
+        for frame in &frames { assert_eq!(frame.as_slice(), payload); }
     }
     #[test] fn raw_and_multihash_round_trip() {
         let d = vec![7u8; 160];
