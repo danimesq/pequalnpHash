@@ -11,6 +11,10 @@ Experimental parallel multi-hash compositions with a Rust reference library, nat
 - **Native executable:** `pequalnphash`.
 - **Technical docs:** [docs/](docs/).
 
+## 🌈 References
+
+- [Cryptography Incident Review Group (CIRG)](https://cirg.org/) — an independent group of cryptographers aiming to review cryptanalytic advances and advise on disclosure, communication with affected parties, and cryptographic resilience. This is a contextual reference only; CIRG has not reviewed or endorsed pequalnpHash.
+
 ## 🌈 Rust CLI
 
 Install from source:
