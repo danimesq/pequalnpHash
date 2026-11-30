@@ -17,11 +17,20 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Test native crate
         run: cargo test --all-targets
-      - name: Check CLI
+      - name: Check CLI through Cargo
         run: |
+          cargo run --quiet --bin pequalnphash -- --help
+          cargo run --quiet --bin pequalnphash -- --version
           cargo run --quiet --bin pequalnphash -- hash --variant 1 --text "pequalnpHash smoke test" --format raw
           cargo run --quiet --bin pequalnphash -- hash --variant 2 --text "CID smoke test" --format cid --codec raw
           cargo run --quiet --bin pequalnphash -- hash --variant 3 --text "UnixFS smoke test" --format cid --codec unixfs
+      - name: Build optimized native executable
+        run: cargo build --release --bin pequalnphash
+      - name: Smoke-test optimized executable
+        run: |
+          ./target/release/pequalnphash --help
+          ./target/release/pequalnphash hash --variant 1 --text "release binary smoke test" --format raw
+          ./target/release/pequalnphash hash --variant 3 --text "release binary smoke test" --format cid --codec unixfs
   wasm:
     runs-on: ubuntu-latest
     steps:
