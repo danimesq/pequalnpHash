@@ -13,6 +13,7 @@ pequalnphash hash --variant <1|2|3> (--text TEXT | --file PATH)
 - CIDv1 + `raw` emits an opaque raw-codec block CID (0x55).
 - CIDv1 + `unixfs` uses a UnixFS file DAG profile: 256 KiB fixed-size chunks, balanced layout, raw leaves, width 174, and DAG-PB internal nodes. Every block must use the selected pequalnpHash composition as its multihash.
 - `--blockstore DIR` persists the DAG blocks for later serving or CAR export.
+- The undocumented compatibility switch `--include-variant-id` opts into legacy frame v1, which inserts the selected composition identifier into the hash input. It is off by default; normal hashing uses frame v2 and shares the BLAKE3 component across compositions.
 
 CID generation must be deterministic. Salt and nonce require a separately specified, self-describing content profile and are not part of this initial CID interface.
 
