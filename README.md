@@ -13,10 +13,14 @@ Experimental parallel multi-hash compositions with a Rust reference library, nat
 
 ## 🌈 Rust CLI
 
+Install from source:
+
 ```bash
 cargo install --path .
 pequalnphash --help
 ```
+
+Prebuilt executables are published for Linux, macOS and Windows on version tags. Download the archive from [GitHub Releases](https://github.com/danimesq/pequalnpHash/releases), extract it, and run `pequalnphash --help`. Each release includes a `SHA256SUMS` file.
 
 Examples:
 
@@ -53,3 +57,5 @@ cargo test --all-targets
 cargo run --bin pequalnphash -- --help
 bash ./app/build-wasm.sh
 ```
+
+The Rust CI checks all native targets and builds the browser WASM package. Tagging a version matching `v*` starts the release workflow: tests and CLI smoke checks run first, then native release binaries are built on Linux, macOS and Windows and published with SHA-256 checksums.

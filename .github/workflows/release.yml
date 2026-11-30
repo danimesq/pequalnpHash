@@ -1,0 +1,84 @@
+name: Release native executable
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate CLI and library
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run test suite
+        run: cargo test --all-targets
+      - name: Smoke-test CLI help and output formats
+        run: |
+          cargo run --quiet --bin pequalnphash -- --help
+          cargo run --quiet --bin pequalnphash -- --version
+          cargo run --quiet --bin pequalnphash -- hash --variant 1 --text "release smoke test" --format raw
+          cargo run --quiet --bin pequalnphash -- hash --variant 2 --text "release smoke test" --format cid --codec raw
+          cargo run --quiet --bin pequalnphash -- hash --variant 3 --text "release smoke test" --format cid --codec unixfs
+
+  build:
+    name: Build ${ matrix.os } executable
+    needs: validate
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${ matrix.os }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build release executable
+        run: cargo build --release --bin pequalnphash
+      - name: Package Unix executable
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp target/release/pequalnphash dist/
+          tar -czf "pequalnphash-${ runner.os }-${ runner.arch }.tar.gz" -C dist pequalnphash
+      - name: Package Windows executable
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target/release/pequalnphash.exe dist/
+          Compress-Archive -Path dist/pequalnphash.exe -DestinationPath "pequalnphash-${ runner.os }-${ runner.arch }.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pequalnphash-${ runner.os }-${ runner.arch }
+          path: pequalnphash-*.*
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Generate SHA-256 checksums
+        working-directory: dist
+        run: sha256sum pequalnphash-* > SHA256SUMS
+      - name: Publish release and upload binaries
+        env:
+          GH_TOKEN: ${ github.token }
+          TAG_NAME: ${ github.ref_name }
+        run: |
+          gh release create "$TAG_NAME" dist/* \
+            --title "pequalnpHash $TAG_NAME" \
+            --generate-notes \
+            --verify-tag
