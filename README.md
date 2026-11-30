@@ -53,7 +53,7 @@ See [Kubo/IPFS interoperability: CIDv1, raw blocks and UnixFS](docs/KUBO_IPFS_IN
 | Variant | Output order | Digest size |
 |---|---|---:|
 | pequalnpHash1 | BLAKE3-256 || Skein-256-256 | 512 bits |
-| pequalnpHash2 | BLAKE3-256 || Skein-512-512 || SHA3-512 | 1,280 bits |
+| pequalnpHash2 | BLAKE3-256 || SHA3-512 || Skein-512-512 | 1,280 bits |
 | pequalnpHash3 | BLAKE3-256 || SHA3-512 || Skein-1024-1024 | 1,792 bits |
 
 The bit counts describe digest output sizes, not security strength. Every component independently hashes the exact original message bytes. No framing, prefix, domain label, version, context, salt, nonce or composition identifier is prepended. H1/H2/H3 therefore share the same BLAKE3-256 result for identical message bytes.
