@@ -107,7 +107,6 @@ jobs:
           # cc-rs also invokes the target archiver while building BLAKE3.
           ANDROID_LLVM_AR="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar"
           export AR_aarch64_linux_android="$ANDROID_LLVM_AR"
-          export 'AR_aarch64-linux-android='"$ANDROID_LLVM_AR"
           cargo build --release --bin pequalnphash --target aarch64-linux-android
       - name: Package Termux binary
         run: |
