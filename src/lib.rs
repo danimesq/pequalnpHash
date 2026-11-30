@@ -179,6 +179,26 @@ pub fn decode_raw(input: &[u8]) -> Result<(Variant, &[u8]), Error> {
     Ok((variant, &input[4..]))
 }
 
+/// Compare complete digests without an early exit on the first differing byte.
+pub fn verify_digest(variant: Variant, mode: Mode, input: &Input<'_>, expected: &[u8]) -> Result<bool, Error> {
+    if expected.len() != variant.digest_len() { return Err(Error::InvalidDigestLength); }
+    let actual = digest(variant, mode, input)?;
+    let difference = actual.iter().zip(expected).fold(0u8, |acc, (a, b)| acc | (a ^ b));
+    Ok(difference == 0)
+}
+
+/// Parse a raw envelope, enforce the selected variant, and verify its full digest.
+pub fn verify_raw(mode: Mode, input: &Input<'_>, encoded: &[u8]) -> Result<bool, Error> {
+    let (variant, expected) = decode_raw(encoded)?;
+    verify_digest(variant, mode, input, expected)
+}
+
+/// Parse a Multihash envelope, enforce its code and length, and verify its digest.
+pub fn verify_multihash(mode: Mode, input: &Input<'_>, encoded: &[u8]) -> Result<bool, Error> {
+    let (variant, expected) = decode_multihash(encoded)?;
+    verify_digest(variant, mode, input, expected)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -214,5 +234,15 @@ mod tests {
         let input = Input { payload:b"x", salt:Some(b"s"), ..Default::default() };
         assert_eq!(frame(Variant::Hash1,Mode::Nonce,&input),Err(Error::ModeMismatch));
         assert_eq!(encode_raw(Variant::Hash1,&[0;63]),Err(Error::InvalidDigestLength));
+    }
+    #[test] fn verifies_complete_raw_and_multihash_envelopes() {
+        let input = Input { context:b"ctx", payload:b"verify me", ..Default::default() };
+        let digest = digest(Variant::Hash1,Mode::Deterministic,&input).unwrap();
+        let raw = encode_raw(Variant::Hash1,&digest).unwrap();
+        let mh = encode_multihash(Variant::Hash1,&digest).unwrap();
+        assert!(verify_raw(Mode::Deterministic,&input,&raw).unwrap());
+        assert!(verify_multihash(Mode::Deterministic,&input,&mh).unwrap());
+        let mut altered = raw.clone(); *altered.last_mut().unwrap() ^= 1;
+        assert!(!verify_raw(Mode::Deterministic,&input,&altered).unwrap());
     }
 }
