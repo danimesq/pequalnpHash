@@ -1,6 +1,6 @@
 // The browser calls the Rust/WASM reference implementation. No hash code lives here.
 // Load generated bindings inside the guarded initializer so import failures are reported in the UI.
-let init, hash_bytes, encode_digest;
+let init, hash_bytes, encode_digest, prepare_frame_bytes, hash_component_bytes;
 
 const $ = (id) => document.getElementById(id);
 const encoder = new TextEncoder();
@@ -162,6 +162,29 @@ function renderOutputView() {
 
 // Recompute only when the user changes the composition after a successful generation.
 // Current form values (including the same salt and nonce) are reused.
+function formatDuration(milliseconds) {
+  if (milliseconds < 1) return (milliseconds * 1000).toFixed(2) + " µs";
+  if (milliseconds >= 1000) return (milliseconds / 1000).toFixed(3) + " s";
+  return milliseconds.toFixed(3) + " ms";
+}
+
+function renderTimingRows(rows, total) {
+  const container = $("timingResults");
+  container.replaceChildren();
+  for (const row of rows) {
+    const line = document.createElement("div");
+    line.className = "timing-row";
+    const name = document.createElement("span"); name.textContent = row.name;
+    const value = document.createElement("strong"); value.textContent = formatDuration(row.duration);
+    line.append(name, value); container.append(line);
+  }
+  const line = document.createElement("div"); line.className = "timing-row timing-total";
+  const name = document.createElement("span"); name.textContent = "Total generation";
+  const value = document.createElement("strong"); value.textContent = formatDuration(total);
+  line.append(name, value); container.append(line);
+  $("timingPanel").classList.remove("hidden");
+}
+
 function generateDigest() {
   if (!wasmReady) return;
   try {
@@ -172,10 +195,17 @@ function generateDigest() {
     const salt = selectedOptionalBytes("salt", hasSalt, true) || new Uint8Array();
     const nonce = selectedOptionalBytes("nonce", hasNonce) || new Uint8Array();
     const variant = Number($("variant").value);
-    lastDigest = hash_bytes(
-      variant, mode, encoder.encode($("context").value),
-      encoder.encode($("payload").value), salt, hasSalt, nonce, hasNonce, "digest"
-    );
+    const totalStart = performance.now();
+    const framed = prepare_frame_bytes(variant, mode, encoder.encode($("context").value), encoder.encode($("payload").value), salt, hasSalt, nonce, hasNonce);
+    const timings = [], components = [];
+    const names = DIGEST_PARTS[variant].map((part) => part.name);
+    for (let index = 0; index < names.length; index++) {
+      const start = performance.now();
+      components.push(hash_component_bytes(variant, index, framed));
+      timings.push({ name: names[index], duration: performance.now() - start });
+    }
+    lastDigest = new Uint8Array(components.reduce((all, bytes) => all.concat(Array.from(bytes)), []));
+    renderTimingRows(timings, performance.now() - totalStart);
     lastVariant = variant;
     hasGenerated = true;
     renderOutput();
