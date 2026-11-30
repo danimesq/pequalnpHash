@@ -67,7 +67,7 @@ jobs:
           targets: ${{ matrix.target }}
       - uses: taiki-e/install-action@cross
       - name: Build release CLI
-        run: cross build --locked --release --bin pequalnphash --target ${{ matrix.target }}
+        run: cross build --release --bin pequalnphash --target ${{ matrix.target }}
       - name: Package target binary
         shell: bash
         run: |
