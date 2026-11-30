@@ -1,119 +1,53 @@
-# 🌈 pequalnpHash: Threat Model and Security Notes
+# 🌈 pequalnpHash threat model
 
-> Status: research notes for an experimental design. No security certification or formal proof is implied.
+> Research notes for an experimental parallel composition. No security certification or formal proof is implied.
 
-## 🌈 1. Assets
+## Construction
 
-- Integrity of payload-to-digest mapping.
-- Unambiguous interpretation of the selected cascade and operation mode.
-- Reproducible verification of stored envelopes.
-- Resistance to cross-protocol, cross-version, and cross-context confusion.
-- Historical provenance when combined with authenticated external mechanisms.
+Every component hashes the same canonical framed input independently:
+- H1 = BLAKE3-256 || Skein-256-256
+- H2 = BLAKE3-256 || Skein-512-512 || SHA3-512
+- H3 = BLAKE3-256 || SHA3-512 || Skein-1024-1024
 
-## 🌈 2. Adversary capabilities
+The complete digest is unseparated concatenation. A collision in the complete output requires equality of every component output. This is not a quantified security proof. Do not add component output lengths or nominal strengths. Multi-collision, multi-target, quantum, related-input, and implementation attacks need separate analysis.
 
-Assume an attacker may:
-- choose arbitrary payloads;
-- request hashes for chosen payloads;
-- know all algorithms, formats, salts, nonces, and public metadata;
-- attempt collision, preimage, and second-preimage attacks;
-- submit malformed or ambiguous envelopes;
-- attempt to substitute an old valid digest, a new payload, or an entire unsigned record;
-- exploit implementation bugs, parser differences, or inconsistent canonicalization.
+## Threats and goals
 
-Do not assume secrecy of the construction, salt, nonce, or digest.
+Assume attackers can choose inputs, request chosen-input digests, know algorithms and public metadata, submit malformed envelopes, attempt collision/preimage/second-preimage attacks, exploit parser differences, and replace unsigned records.
 
-## 🌈 3. Security properties are distinct
+Collision resistance, preimage resistance, second-preimage resistance, authenticity, freshness, and historical integrity are distinct properties. An unkeyed hash does not authenticate a producer. A nonce alone does not prevent replay. Historical integrity needs signatures or authenticated append-only witnessed checkpoints.
 
-- **Collision resistance:** difficulty finding any two distinct inputs with the same digest.
-- **Preimage resistance:** difficulty finding an input for a given digest.
-- **Second-preimage resistance:** difficulty finding a different input matching a specified existing input's digest.
-- **Authenticity:** assurance that a trusted party created or approved a record. An unkeyed hash does not provide this.
-- **Freshness/replay protection:** assurance that a record is current or has not been replayed. A nonce field alone does not provide this unless a verifier enforces state and policy.
-- **Historical integrity:** assurance that a previously accepted record was not silently replaced. This requires authenticated checkpoints, signatures, or an append-only witnessed system.
+## Salt and nonce
 
-## 🌈 4. What a cascade does and does not guarantee
+Salt is normally random and public, differentiates otherwise identical frames, and must be retained for verification. Nonce is caller-supplied and should be unique within a defined scope. The implementation cannot claim uniqueness unless it enforces it. Neither provides authenticity or secrecy.
 
-For a cascade `H_outer(H_inner(M))`, a collision in the inner function for two messages propagates to the outer function because the inner digests are equal. Therefore, an inner collision can become a final collision without attacking the outer primitive's collision resistance.
+Encode them as distinct length-delimited fields. Never use fast pequalnpHash as a password KDF; use Argon2id or another dedicated password hashing scheme.
 
-Conversely, an attacker targeting a collision in the final output may face the outer function's collision problem, but a rigorous statement depends on the exact construction and attack model. It is incorrect to claim categorically that every attacker must break every stage independently.
+## Format confusion
 
-A weakness in one stage does not automatically imply total compromise for every property, but neither does the presence of multiple stages guarantee that another stage will rescue the construction. Analyze each property separately.
+Raw output starts with literal ASCII `24x1`, `24x2`, or `24x3`. This prefix is not hashed and is absent from Multihash. Multihash contains the custom composition code, digest length, and full concatenated digest.
 
-The use of Keccak-512 followed by SHA3-512 has limited structural diversity: both rely on Keccak-f[1600]. Their domain suffixes and output constructions differ, but they share a permutation family.
+Reject unknown codes, overlong/non-canonical varints, wrong lengths, truncated data, unknown modes/versions, and inconsistent salt/nonce fields.
 
-## 🌈 5. Output length and generic bounds
+## Historical substitution
 
-For an ideal n-bit digest:
-- classical generic collision work is approximately (2^{n/2});
-- classical generic preimage work is approximately (2^n);
-- Grover-style quantum search changes generic preimage estimates, commonly to approximately (2^{n/2}) oracle work under idealized assumptions.
+If a record contains only payload and unkeyed digest, an attacker who can replace both can calculate a new digest. Hashing alone cannot establish which record was historically authorized. Mitigate with signatures over canonical frames/digests, authenticated signer-key policy, append-only transparency logs, independently witnessed Merkle checkpoints, and sequence/freshness policy.
 
-Quantum collision algorithms have model-dependent complexities; do not use one universal n/3 figure as a guarantee.
+## Adversarial tests
 
-BLAKE3's XOF can emit 64 bytes, but requesting 512 output bits does not imply 512-bit internal security. Output size, collision strength, preimage strength, and quantum security must be reported separately.
-
-Do not add the nominal strengths of cascade components. Any claimed security level needs a proof or conservative analysis of the exact composition.
-
-## 🌈 6. Salt and nonce semantics
-
-Salt:
-- normally random and public;
-- stored with the envelope;
-- makes equal payloads produce different envelope digests when salts differ;
-- does not authenticate data or stop replay;
-- does not make a fast hash suitable for password storage.
-
-Nonce:
-- uniqueness is a protocol property, not something an unkeyed hash can guarantee;
-- must have a defined scope and caller/implementation responsibility;
-- should be stored and included in the envelope for verification;
-- does not by itself provide authenticity, secrecy, or replay protection.
-
-Salt and nonce must be separate typed fields with explicit lengths. Never silently treat one as the other.
-
-## 🌈 7. Historical valid-hash substitution
-
-If a record contains only `payload + digest`, an attacker able to replace both may calculate a new digest for the replacement payload. The hash cannot identify which record was historically authorized.
-
-Mitigations include:
-- signing the canonical envelope with a trusted signing key;
-- verifying the signature against an authenticated public key and key-rotation policy;
-- recording signed digests in append-only transparency logs;
-- publishing and independently witnessing Merkle roots/checkpoints;
-- applying freshness and sequence policies at the verifier.
-
-A prior valid digest should only be accepted where its signature, context, version, sequence, and provenance policy all match the expected record.
-
-## 🌈 8. Passwords and secrets
-
-Do not use pequalnpHash1/2 as password verifiers. Use Argon2id or another appropriately selected password hashing scheme, with a unique salt and stored parameters. A nonce mode is not a substitute for password KDF cost parameters.
-
-Do not pass secret keys into this unkeyed hash API expecting authentication. Use a standardized MAC (such as HMAC) or a suitable keyed construction where authentication is required.
-
-## 🌈 9. Adversarial test matrix
-
-| Test | Expected behavior |
+| Test | Expected result |
 |---|---|
-| Unknown cascade/version | Reject |
-| Mode says salted but salt absent | Reject |
-| Deterministic mode includes nonce | Reject |
-| Length prefix inconsistent with payload | Reject |
-| Same deterministic request repeated | Same digest |
-| Same payload, distinct salts | Different envelope preimages; digest difference expected |
-| Same payload, distinct nonces | Different envelope preimages; digest difference expected |
-| Wrong context | Verification fails |
-| Wrong cascade identifier | Verification fails |
-| Truncated digest | Reject |
-| Toy inner-hash collision | Demonstrate propagation through outer stage |
-| Replaced unsigned payload and digest | Demonstrate that bare hashing cannot detect authorized-history substitution |
-| Invalid signature/checkpoint | Reject when authenticated history mode is used |
+| Unknown variant/code/version | Reject |
+| Wrong digest length | Reject |
+| Non-canonical varint or truncated data | Reject |
+| Mode/field mismatch | Reject |
+| Repeat deterministic request | Same digest |
+| Change salt/nonce | Different framed input |
+| Reorder components | Test fails |
+| Include raw marker in Multihash | Test fails |
+| Compare only truncated digest | Test fails |
+| Replace unsigned payload and digest | Demonstrate hashing alone cannot prove history |
 
-## 🌈 10. Release gate
+## Release gate
 
-Do not describe the implementation as secure, quantum-resistant, or production-ready until:
-- exact algorithms and envelope encoding are fixed;
-- test vectors are independently reproduced;
-- dependency implementations are audited;
-- security claims are reviewed by qualified cryptographers;
-- the cascade has a documented analysis for the intended use cases.
+No secure, quantum-resistant, or production-ready claim until independent vector reproduction, dependency audit, interoperable framing, documented analysis of the exact composition, and external cryptographic review.
