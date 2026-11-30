@@ -33,12 +33,12 @@ fn bytes_field(field: u8, value: &[u8], output: &mut Vec<u8>) {
 
 fn block_cid(variant: Variant, codec: u64, block: &[u8]) -> Result<Vec<u8>, String> {
     let input = Input { context: b"pequalnpHash/unixfs-block", payload: block, ..Default::default() };
-    let digest = digest(variant, Mode::Deterministic, &input).map_err(|error| error.to_string())?;
+    let digest_bytes = digest(variant, Mode::Deterministic, &input).map_err(|error| error.to_string())?;
     let mut cid = Vec::new();
     varint(1, &mut cid); varint(codec, &mut cid);
     varint(variant.multicodec(), &mut cid);
-    varint(digest.len() as u64, &mut cid);
-    cid.extend_from_slice(&digest);
+    varint(digest_bytes.len() as u64, &mut cid);
+    cid.extend_from_slice(&digest_bytes);
     Ok(cid)
 }
 
@@ -168,17 +168,17 @@ fn main() {
 
     if format == "raw" {
         let input = Input { context: b"pequalnpHash/content", payload: &data, ..Default::default() };
-        let digest = digest(variant, Mode::Deterministic, &input).unwrap_or_else(|error| {
+        let digest_bytes = digest(variant, Mode::Deterministic, &input).unwrap_or_else(|error| {
             eprintln!("Hash failed: {error}"); process::exit(1);
         });
-        let raw = encode_raw(variant, &digest).expect("digest length is defined by the variant");
+        let raw = encode_raw(variant, &digest_bytes).expect("digest length is defined by the variant");
         println!("24x{}{}", variant as u8, hex(&raw[4..]));
         return;
     }
 
     if codec == "raw" {
         let input = Input { context: b"pequalnpHash/content", payload: &data, ..Default::default() };
-        let digest = digest(variant, Mode::Deterministic, &input).unwrap_or_else(|error| {
+        let digest_bytes = digest(variant, Mode::Deterministic, &input).unwrap_or_else(|error| {
             eprintln!("Hash failed: {error}"); process::exit(1);
         });
         let mut cid = Vec::new();
