@@ -382,7 +382,7 @@ $("runDetect").disabled = true;
 try {
   // Bust stale GitHub Pages/browser caches when the generated WASM bindings change.
   const wasmModuleUrl = new URL("./pkg/pequalnp_wasm.js", import.meta.url);
-  wasmModuleUrl.searchParams.set("v", "plain-message-bytes-1");
+  wasmModuleUrl.searchParams.set("v", "hash2-sha3-order-2");
   const wasm = await import(wasmModuleUrl.href);
   init = wasm.default;
   hash_bytes = wasm.hash_bytes;
