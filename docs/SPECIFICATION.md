@@ -9,7 +9,7 @@ These are **parallel digest concatenations**, not sequential cascades. Every com
 | Variant | Normative output order | Component sizes | Total digest |
 |---|---|---|---:|
 | pequalnpHash1 | BLAKE3-256 || Skein-256-256 | 256 + 256 bits | 512 bits |
-| pequalnpHash2 | BLAKE3-256 || Skein-512-512 || SHA3-512 | 256 + 512 + 512 bits | 1,280 bits |
+| pequalnpHash2 | BLAKE3-256 || SHA3-512 || Skein-512-512 | 256 + 512 + 512 bits | 1,280 bits |
 | pequalnpHash3 | BLAKE3-256 || SHA3-512 || Skein-1024-1024 | 256 + 512 + 1,024 bits | 1,792 bits |
 
 The values above describe digest output sizes, not collision resistance or security strength.
@@ -32,8 +32,8 @@ In the browser's **Normal / Raw + Complete** view, each digest component is rend
 | H1 | BLAKE3-256 | [0, 256) |
 | H1 | Skein-256-256 | [256, 512) |
 | H2 | BLAKE3-256 | [0, 256) |
-| H2 | Skein-512-512 | [256, 768) |
-| H2 | SHA3-512 | [768, 1,280) |
+| H2 | SHA3-512 | [256, 768) |
+| H2 | Skein-512-512 | [768, 1,280) |
 | H3 | BLAKE3-256 | [0, 256) |
 | H3 | SHA3-512 | [256, 768) |
 | H3 | Skein-1024-1024 | [768, 1,792) |
