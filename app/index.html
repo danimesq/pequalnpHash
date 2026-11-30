@@ -4,7 +4,7 @@
 <meta name="color-scheme" content="dark light"><title>pequalnpHash lab</title>
 <link rel="stylesheet" href="./style.css"><script type="module" src="./app.js"></script>
 </head><body><main class="shell">
-<header><p class="eyebrow">EXPERIMENTAL CRYPTOGRAPHY LAB</p><h1>pequalnp<span>Hash</span></h1><p class="lede">Three parallel compositions. One canonical frame. Rust compiled to WebAssembly.</p></header>
+<header><p class="eyebrow">EXPERIMENTAL CRYPTOGRAPHY LAB</p><h1>pequalnp<span>Hash</span></h1><p class="lede">Three parallel compositions. Every algorithm hashes the exact original message bytes.</p></header>
 <nav class="tabbar" role="tablist" aria-label="Laboratory tools">
 <button type="button" class="tab-button active" id="tabGenerate" role="tab" aria-selected="true" aria-controls="generatePanel">Generate</button>
 <button type="button" class="tab-button" id="tabDetect" role="tab" aria-selected="false" aria-controls="detectPanel">Detect collision</button>
@@ -14,11 +14,11 @@
 <section class="panel">
 <label for="payload">Input message (UTF-8)</label><textarea id="payload" rows="7" spellcheck="false" placeholder="Type or paste a message..."></textarea>
 <div class="field"><label for="variant">Composition</label><select id="variant"><option value="1">pequalnpHash1 · 512-bit digest</option><option value="2">pequalnpHash2 · 1,280-bit digest</option><option value="3">pequalnpHash3 · 1,792-bit digest</option></select></div>
-<div class="field"><label for="mode">Input mode</label><select id="mode"><option value="deterministic">Deterministic</option><option value="salted">Salt</option><option value="nonce">Nonce</option><option value="salt_nonce">Salt + nonce</option></select></div>
+<div class="field hidden"><label for="mode">Input mode</label><select id="mode"><option value="deterministic">Deterministic</option><option value="salted">Salt</option><option value="nonce">Nonce</option><option value="salt_nonce">Salt + nonce</option></select></div>
 <div id="saltRow" class="field hidden"><label for="salt">Salt (hexadecimal)</label><div class="inline"><input id="salt" placeholder="hexadecimal salt"><button id="randomSalt" type="button">Generate random salt</button></div></div>
 <div id="nonceRow" class="field hidden"><label for="nonce">Nonce (UTF-8)</label><input id="nonce" placeholder="Caller-managed unique value"></div>
-<div class="field"><label for="context">Context (UTF-8)</label><input id="context" value="pequalnpHash/content"></div>
-<details class="advanced-options"><summary>Advanced framing options</summary><label class="toggle-row"><input id="includeVariantId" type="checkbox"> Include composition identifier in hash input (legacy frame v1)</label><p class="hint">Off by default. Enabling this restores the older behavior, where pequalnpHash1/2/3 produce different BLAKE3 components for the same message.</p></details>
+<div class="field hidden"><label for="context">Context (UTF-8)</label><input id="context" value="pequalnpHash/content"></div>
+<p class="hint">Each component receives the message bytes exactly as entered. No domain string, prefix, framing, context, salt, nonce or composition identifier is prepended.</p>
 <div class="notice"><strong>Experimental implementation.</strong> Hashes do not authenticate authorship or prevent replay. Do not use for password storage.</div>
 <button id="generate" class="primary" type="button" disabled>Generate digest</button><p id="status" role="status">Loading local Rust/WASM module...</p>
 </section>
@@ -39,8 +39,8 @@
 <textarea id="detectReference" rows="4" spellcheck="false" placeholder="24x3... or baf..."></textarea>
 <label for="detectPayload">Candidate message (UTF-8)</label>
 <textarea id="detectPayload" rows="5" spellcheck="false" placeholder="Paste the message being claimed as equivalent..."></textarea>
-<div class="field"><label for="detectMode">Original input mode</label><select id="detectMode"><option value="deterministic">Deterministic</option><option value="salted">Salt</option><option value="nonce">Nonce</option><option value="salt_nonce">Salt + nonce</option></select></div>
-<div class="field"><label for="detectContext">Original context (UTF-8)</label><input id="detectContext" value="pequalnpHash/content"></div>
+<div class="field hidden"><label for="detectMode">Original input mode</label><select id="detectMode"><option value="deterministic">Deterministic</option><option value="salted">Salt</option><option value="nonce">Nonce</option><option value="salt_nonce">Salt + nonce</option></select></div>
+<div class="field hidden"><label for="detectContext">Original context (UTF-8)</label><input id="detectContext" value="pequalnpHash/content"></div>
 <div id="detectSaltRow" class="field hidden"><label for="detectSalt">Original salt (hexadecimal)</label><input id="detectSalt" placeholder="Required for salted modes"></div>
 <div id="detectNonceRow" class="field hidden"><label for="detectNonce">Original nonce (UTF-8)</label><input id="detectNonce" placeholder="Required for nonce modes"></div>
 <button id="runDetect" class="primary" type="button" disabled>Compare components</button>
