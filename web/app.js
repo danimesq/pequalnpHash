@@ -5,7 +5,6 @@ const $ = (id) => document.getElementById(id);
 const encoder = new TextEncoder();
 const modes = ["deterministic", "salted", "nonce", "salt_nonce"];
 const DIGEST_BITS = { 1: 512, 2: 1280, 3: 1792 };
-const RAW_MARKERS = { 1: "24x1", 2: "24x2", 3: "24x3" };
 function hexToBytes(value) {
   const clean = value.trim().replace(/^0x/i, "");
   if (clean.length % 2 || !/^[0-9a-f]*$/i.test(clean)) throw new Error("Salt must be even-length hexadecimal.");
