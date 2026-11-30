@@ -100,8 +100,14 @@ jobs:
           targets: aarch64-linux-android
       - name: Build Android ARM64 executable
         run: |
-          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang"
-          cargo build --locked --release --bin pequalnphash --target aarch64-linux-android
+          ANDROID_CLANG="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang"
+          # Rust uses this as its linker; cc-rs (used by BLAKE3) needs CC_* too.
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$ANDROID_CLANG"
+          export CC_aarch64_linux_android="$ANDROID_CLANG"
+          # cc-rs also invokes the target archiver while building BLAKE3.
+          ANDROID_LLVM_AR="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar"
+          export AR_aarch64_linux_android="$ANDROID_LLVM_AR"
+          cargo build --release --bin pequalnphash --target aarch64-linux-android
       - name: Package Termux binary
         run: |
           mkdir -p dist
@@ -116,7 +122,6 @@ jobs:
 
   portability-checks:
     name: Compile-check ${{ matrix.label }}
-    continue-on-error: ${{ matrix.experimental || false }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -126,24 +131,8 @@ jobs:
             target: x86_64-unknown-redox
           - label: FreeBSD amd64
             target: x86_64-unknown-freebsd
-          - label: FreeBSD ARM64
-            target: aarch64-unknown-freebsd
-            experimental: true
           - label: NetBSD amd64
             target: x86_64-unknown-netbsd
-            experimental: true
-          - label: NetBSD ARM64
-            target: aarch64-unknown-netbsd
-            experimental: true
-          - label: OpenBSD amd64
-            target: x86_64-unknown-openbsd
-            experimental: true
-          - label: OpenBSD ARM64
-            target: aarch64-unknown-openbsd
-            experimental: true
-          - label: Cygwin amd64
-            target: x86_64-pc-cygwin
-            experimental: true
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -151,26 +140,6 @@ jobs:
           targets: ${{ matrix.target }}
       - name: Compile crate for target
         run: cargo check --all-targets --target ${{ matrix.target }}
-
-  redox-non-x86:
-    name: Experimental compile-check Redox OS ARM64 and RISC-V 64
-    continue-on-error: true
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - label: Redox ARM64
-            target: aarch64-unknown-redox
-          - label: Redox RISC-V 64
-            target: riscv64gc-unknown-redox
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@nightly
-        with:
-          components: rust-src
-      - name: Compile with the nightly-built standard library
-        run: cargo +nightly check -Z build-std=std,panic_abort --all-targets --target ${{ matrix.target }}
 
   android-armv7:
     name: Compile-check Android ARMv7

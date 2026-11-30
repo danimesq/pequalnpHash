@@ -118,7 +118,13 @@ jobs:
           targets: aarch64-linux-android,armv7-linux-androideabi
       - name: Build Android ARM64 executable
         run: |
-          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang"
+          ANDROID_CLANG="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang"
+          # Rust uses this as its linker; cc-rs (used by BLAKE3) needs CC_* too.
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$ANDROID_CLANG"
+          export CC_aarch64_linux_android="$ANDROID_CLANG"
+          # cc-rs also invokes the target archiver while building BLAKE3.
+          ANDROID_LLVM_AR="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar"
+          export AR_aarch64_linux_android="$ANDROID_LLVM_AR"
           cargo build --release --bin pequalnphash --target aarch64-linux-android
       - name: Build Android ARMv7 executable
         run: |
@@ -144,6 +150,7 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: dist
@@ -156,12 +163,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG_NAME: ${{ inputs.tag_name || github.ref_name }}
         run: |
-          # Manual runs create the requested tag on the selected branch before publishing.
-          if ! git rev-parse "refs/tags/$TAG_NAME" >/dev/null 2>&1; then
-            git tag "$TAG_NAME"
-            git push origin "$TAG_NAME"
-          fi
           gh release create "$TAG_NAME" dist/* \
+            --target "$GITHUB_SHA" \
             --title "pequalnpHash $TAG_NAME" \
-            --generate-notes \
-            --verify-tag
+            --generate-notes
