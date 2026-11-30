@@ -1,5 +1,5 @@
 //! pequalnpHash native command-line interface.
-use pequalnphash::{digest_with_variant_id, encode_raw, Input, Mode, Variant};
+use pequalnphash::{digest, encode_raw, Input, Mode, Variant};
 use std::{env, fs, path::{Path, PathBuf}, process};
 
 fn hex(bytes: &[u8]) -> String { bytes.iter().map(|byte| format!("{byte:02x}")).collect() }
@@ -31,9 +31,9 @@ fn bytes_field(field: u8, value: &[u8], output: &mut Vec<u8>) {
     output.extend_from_slice(value);
 }
 
-fn block_cid(variant: Variant, codec: u64, block: &[u8], include_variant_id: bool) -> Result<Vec<u8>, String> {
+fn block_cid(variant: Variant, codec: u64, block: &[u8]) -> Result<Vec<u8>, String> {
     let input = Input { context: b"pequalnpHash/unixfs-block", payload: block, ..Default::default() };
-    let digest = digest_with_variant_id(variant, Mode::Deterministic, &input, include_variant_id).map_err(|error| error.to_string())?;
+    let digest = digest(variant, Mode::Deterministic, &input).map_err(|error| error.to_string())?;
     let mut cid = Vec::new();
     varint(1, &mut cid); varint(codec, &mut cid);
     varint(variant.multicodec(), &mut cid);
@@ -45,14 +45,14 @@ fn block_cid(variant: Variant, codec: u64, block: &[u8], include_variant_id: boo
 #[derive(Clone)]
 struct Child { cid: Vec<u8>, data_size: u64, total_size: u64 }
 
-fn unixfs(variant: Variant, data: &[u8], include_variant_id: bool) -> Result<(Vec<u8>, Vec<(Vec<u8>, Vec<u8>)>), String> {
+fn unixfs(variant: Variant, data: &[u8]) -> Result<(Vec<u8>, Vec<(Vec<u8>, Vec<u8>)>), String> {
     const CHUNK_SIZE: usize = 256 * 1024;
     const MAX_LINKS: usize = 174;
     let chunks: Vec<&[u8]> = if data.is_empty() { vec![data] } else { data.chunks(CHUNK_SIZE).collect() };
     let mut blocks = Vec::new();
     let mut level = Vec::new();
     for chunk in chunks {
-        let cid = block_cid(variant, 0x55, chunk, include_variant_id)?;
+        let cid = block_cid(variant, 0x55, chunk)?;
         blocks.push((cid.clone(), chunk.to_vec()));
         level.push(Child { cid, data_size: chunk.len() as u64, total_size: chunk.len() as u64 });
     }
@@ -77,7 +77,7 @@ fn unixfs(variant: Variant, data: &[u8], include_variant_id: bool) -> Result<(Ve
                 bytes_field(2, &pb_link, &mut pb_node);
             }
             bytes_field(1, &unixfs_data, &mut pb_node);
-            let cid = block_cid(variant, 0x70, &pb_node, include_variant_id)?;
+            let cid = block_cid(variant, 0x70, &pb_node)?;
             let total_size = pb_node.len() as u64 + group.iter().map(|child| child.total_size).sum::<u64>();
             blocks.push((cid.clone(), pb_node));
             next_level.push(Child { cid, data_size: file_size, total_size });
@@ -133,8 +133,6 @@ fn main() {
 
     let (mut variant, mut text, mut file, mut format, mut codec, mut blockstore) =
         (None, None, None, String::from("raw"), String::from("raw"), None::<PathBuf>);
-    // Deliberately omitted from --help: compatibility switch for legacy frame v1.
-    let mut include_variant_id = false;
     let mut index = 1;
     while index < args.len() {
         match args[index].as_str() {
@@ -146,7 +144,6 @@ fn main() {
             "--format" => format = next_value(&args, &mut index),
             "--codec" => codec = next_value(&args, &mut index),
             "--blockstore" => blockstore = Some(PathBuf::from(next_value(&args, &mut index))),
-            "--include-variant-id" => include_variant_id = true,
             _ => usage(),
         }
         index += 1;
@@ -171,7 +168,7 @@ fn main() {
 
     if format == "raw" {
         let input = Input { context: b"pequalnpHash/content", payload: &data, ..Default::default() };
-        let digest = digest_with_variant_id(variant, Mode::Deterministic, &input, include_variant_id).unwrap_or_else(|error| {
+        let digest = digest(variant, Mode::Deterministic, &input).unwrap_or_else(|error| {
             eprintln!("Hash failed: {error}"); process::exit(1);
         });
         let raw = encode_raw(variant, &digest).expect("digest length is defined by the variant");
@@ -193,7 +190,7 @@ fn main() {
         return;
     }
 
-    let (root_cid, blocks) = unixfs(variant, &data, include_variant_id).unwrap_or_else(|error| {
+    let (root_cid, blocks) = unixfs(variant, &data).unwrap_or_else(|error| {
         eprintln!("UnixFS import failed: {error}"); process::exit(1);
     });
     if let Some(directory) = blockstore {
