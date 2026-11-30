@@ -21,19 +21,27 @@ Prefix the complete digest with the literal four ASCII characters:
 - `24x2` + H2: 1,280-bit digest, 1,312-bit encoded output.
 - `24x3` + H3: 1,792-bit digest, 1,824-bit encoded output.
 
-The 32-bit prefix is output metadata, not part of the hash input.
+In the browser display, the literal ASCII marker (`24xN`) is shown directly, followed by the digest in hexadecimal. The 32-bit prefix is output metadata, not part of the hash input.
 
-## Multihash output
+## CIDv1 output
 
-Wire format: `varint(multicodec-code) || varint(digest-length-in-octets) || digest`.
+The browser's second output option is a complete **CIDv1**, not a bare Multihash. Its binary structure is:
 
-| Variant | Proposed code | Decimal | Digest size |
-|---|---:|---:|---:|
-| Hash1 | 0x310241 | 3211841 | 512 bits |
-| Hash2 | 0x310242 | 3211842 | 1,280 bits |
-| Hash3 | 0x310243 | 3211843 | 1,792 bits |
+`varint(version=1) || varint(content-codec=raw/0x55) || multihash`
 
-The Multihash length field is encoded in octets because that is the wire-format convention. The ASCII `24xN` marker MUST NOT appear in Multihash. Each custom code identifies the complete ordered composition. Component boundaries are fixed by this specification, not delimited in the digest. These are proposed private-use identifiers, not public registry assignments. Public interoperability requires registration/coordination.
+The Multihash portion is:
+
+`varint(multicodec-code) || varint(digest-length-in-octets) || digest`
+
+| Variant | Proposed Multihash code | Digest size |
+|---|---:|---:|
+| Hash1 | 0x310241 | 512 bits |
+| Hash2 | 0x310242 | 1,280 bits |
+| Hash3 | 0x310243 | 1,792 bits |
+
+The CID is rendered using Multibase base32-lowercase, whose textual prefix is `b`. It therefore has the familiar `baf...` shape. The content codec is `raw` (0x55), appropriate for an opaque byte string. The ASCII `24xN` marker is not included in CIDv1.
+
+The length field inside Multihash is encoded in octets because that is the wire-format convention. Each proposed custom code identifies the complete ordered composition. These codes are experimental project identifiers, not public registry assignments. A structurally valid CID does not imply that IPFS implementations recognize or can verify this custom hash. Public interoperability requires registration/coordination.
 
 ## Digest offsets
 
