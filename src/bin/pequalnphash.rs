@@ -184,8 +184,8 @@ fn main() {
         let mut cid = Vec::new();
         varint(1, &mut cid); varint(0x55, &mut cid);
         varint(variant.multicodec(), &mut cid);
-        varint(digest.len() as u64, &mut cid);
-        cid.extend_from_slice(&digest);
+        varint(digest_bytes.len() as u64, &mut cid);
+        cid.extend_from_slice(&digest_bytes);
         println!("{}", base32(&cid));
         return;
     }
