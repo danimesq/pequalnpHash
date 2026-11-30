@@ -59,9 +59,78 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  cross-linux:
+    name: Build ${{ matrix.target }}
+    needs: validate
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - arm-unknown-linux-gnueabihf
+          - armv7-unknown-linux-gnueabihf
+          - aarch64-unknown-linux-gnu
+          - riscv64gc-unknown-linux-gnu
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: taiki-e/install-action@cross
+      - name: Build release CLI
+        run: cross build --locked --release --bin pequalnphash --target ${{ matrix.target }}
+      - name: Package target binary
+        run: |
+          mkdir -p dist
+          cp target/${{ matrix.target }}/release/pequalnphash dist/
+          tar -czf pequalnphash-${{ matrix.target }}.tar.gz -C dist pequalnphash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pequalnphash-${{ matrix.target }}
+          path: pequalnphash-*.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  android-termux:
+    name: Build Android / Termux ARMv7 and ARM64
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - name: Install Android NDK
+        run: sdkmanager "ndk;27.2.12479018"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+      - name: Build Android ARM64 executable
+        run: |
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang"
+          cargo build --locked --release --bin pequalnphash --target aarch64-linux-android
+      - name: Build Android ARMv7 executable
+        run: |
+          export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi24-clang"
+          cargo build --locked --release --bin pequalnphash --target armv7-linux-androideabi
+      - name: Package Termux binaries
+        run: |
+          mkdir -p dist/arm64 dist/armv7
+          cp target/aarch64-linux-android/release/pequalnphash dist/arm64/
+          cp target/armv7-linux-androideabi/release/pequalnphash dist/armv7/
+          tar -czf pequalnphash-android-aarch64-termux.tar.gz -C dist/arm64 pequalnphash
+          tar -czf pequalnphash-android-armv7-termux.tar.gz -C dist/armv7 pequalnphash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pequalnphash-android-termux
+          path: pequalnphash-android-*-termux.tar.gz
+          if-no-files-found: error
+          retention-days: 7
   publish:
     name: Publish GitHub Release
-    needs: build
+    needs: [build, cross-linux, android-termux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
