@@ -120,6 +120,8 @@ function renderOutputView() {
   const isRaw = $("format").value === "raw";
   const isTruncated = $("displayMode").value === "truncated";
   const canMark = isRaw && !isTruncated && $("showLegend").checked && lastVariant !== null;
+  // Color controls and explanatory captions only apply to the Raw envelope.
+  $("componentColorControl").classList.toggle("hidden", !isRaw);
 
   if (isTruncated && completeOutput.length > 49) {
     output.textContent = `${completeOutput.slice(0, 24)}…${completeOutput.slice(-24)}`;
@@ -245,7 +247,7 @@ function parseReference(value) {
   return { variant, digest: cid.slice(state.offset), format: "CIDv1" };
 }
 function setActiveTab(tab) {
-  const entries = [["Generate","generatePanel","tabGenerate"],["Detect","detectPanel","tabDetect"],["Identify","identifyPanel","tabIdentify"]];
+  const entries = [["Generate","generatePanel","tabGenerate"],["Detect","detectPanel","tabDetect"],["Identify","identifyPanel","tabIdentify"],["IPFS","ipfsPanel","tabIpfs"]];
   for (const [name,panel,button] of entries) {
     const active = name === tab;
     $(panel).classList.toggle("hidden", !active);
@@ -256,6 +258,7 @@ function setActiveTab(tab) {
 $("tabGenerate").addEventListener("click", () => setActiveTab("Generate"));
 $("tabDetect").addEventListener("click", () => setActiveTab("Detect"));
 $("tabIdentify").addEventListener("click", () => setActiveTab("Identify"));
+$("tabIpfs").addEventListener("click", () => setActiveTab("IPFS"));
 function updateDetectMode() {
   const mode = $("detectMode").value;
   $("detectSaltRow").classList.toggle("hidden", !["salted","salt_nonce"].includes(mode));

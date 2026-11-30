@@ -9,6 +9,7 @@
 <button type="button" class="tab-button active" id="tabGenerate" role="tab" aria-selected="true" aria-controls="generatePanel">Generate</button>
 <button type="button" class="tab-button" id="tabDetect" role="tab" aria-selected="false" aria-controls="detectPanel">Detect collision</button>
 <button type="button" class="tab-button" id="tabIdentify" role="tab" aria-selected="false" aria-controls="identifyPanel">Identify version</button>
+<button type="button" class="tab-button" id="tabIpfs" role="tab" aria-selected="false" aria-controls="ipfsPanel">IPFS</button>
 </nav>
 <div id="generatePanel" class="tab-panel" role="tabpanel" aria-labelledby="tabGenerate">
 <section class="panel">
@@ -23,7 +24,7 @@
 </section>
 <section class="panel"><h2>Output</h2><div class="field"><label for="format">Encoding</label><select id="format"><option value="raw">Normal / Raw · visible 24xN + digest</option><option value="cidv1">CIDv1 · Base32 (bafy...)</option></select><p id="cidCodecInfo" class="hint">CID content codec: raw (0x55). The browser app currently creates an opaque raw block CID, not a UnixFS/LinuxFS file DAG.</p></div>
 <div class="field"><label for="displayMode">Visualization</label><select id="displayMode"><option value="complete">Complete</option><option value="truncated">Truncated preview</option></select></div>
-<label class="toggle-row"><input id="showLegend" type="checkbox" checked> Show component colors and legend</label>
+<label id="componentColorControl" class="toggle-row"><input id="showLegend" type="checkbox" checked> Show component colors and legend</label>
 <label id="outputLabel">Output preview (copy always retrieves the complete value)</label><div id="output" class="output-view" role="region" aria-labelledby="outputLabel" aria-live="polite">Generated output appears here.</div>
 <div id="componentLegend" class="component-legend hidden" aria-label="Digest component legend"></div>
 <p id="markHelp" class="hint hidden">Click a colored digest part to highlight it and inspect its algorithm and bit range.</p>
@@ -54,5 +55,13 @@
 <button id="runIdentify" class="primary" type="button">Identify version</button>
 <div id="identifyResult" class="result-box" role="status" aria-live="polite">Version information will appear here.</div>
 </section></section>
+<section id="ipfsPanel" class="tab-panel hidden" role="tabpanel" aria-labelledby="tabIpfs">
+<section class="panel">
+<h2>IPFS tools</h2>
+<p>Inspect a CID to review its version, codec, multihash and encoded structure. The browser laboratory currently generates CIDv1 using the raw (0x55) codec.</p>
+<p><a href="https://cid.ipfs.tech/" target="_blank" rel="noopener noreferrer">Open the IPFS CID Inspector ↗</a></p>
+<p class="hint">The inspector explains CID structure. It does not mean that a custom pequalnpHash multihash is natively supported by Kubo or other IPFS implementations.</p>
+</section>
+</section>
 <footer><p>Research software only. No post-quantum security claim. Never use as a password hash.</p><a href="README.md">Implementation notes</a></footer>
 </main></body></html>
