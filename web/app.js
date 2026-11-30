@@ -1,45 +1,65 @@
-// Pinned npm packages are fetched directly from esm.sh at runtime.
-// No vendored cryptographic code or local node_modules are required.
-import { blake3 } from "https://esm.sh/@noble/hashes@1.8.0/blake3";
-import { sha3_512 } from "https://esm.sh/@noble/hashes@1.8.0/sha3";
+// The browser calls the Rust/WASM reference implementation. No hash code lives here.
+import init, { hash_bytes } from "./pkg/pequalnp_wasm.js";
 
 const $ = (id) => document.getElementById(id);
-const modes = {deterministic:[false,false],salted:[true,false],nonce:[false,true],salt_nonce:[true,true]};
-const VARIANTS = {
-  1: {code:0x310241, digestBytes:64, marker:"24x1"},
-  2: {code:0x310242, digestBytes:160, marker:"24x2"},
-  3: {code:0x310243, digestBytes:224, marker:"24x3"},
-};
+const encoder = new TextEncoder();
+const modes = ["deterministic", "salted", "nonce", "salt_nonce"];
 
-function updateMode(){const [salt,nonce]=modes[$("mode").value];$("saltRow").classList.toggle("hidden",!salt);$("nonceRow").classList.toggle("hidden",!nonce);}
-function randomSalt(){const bytes=crypto.getRandomValues(new Uint8Array(32));$("salt").value=bytesToHex(bytes);}
-function hexToBytes(value){const s=value.trim().replace(/^0x/i,"");if(s.length%2||!/^[0-9a-f]*$/i.test(s))throw Error("Salt must be even-length hexadecimal bytes.");return Uint8Array.from(s.match(/.{2}/g)||[],x=>parseInt(x,16));}
-function encodeVarint(value){if(!Number.isSafeInteger(value)||value<0)throw Error("Invalid varint");let n=BigInt(value),out=[];while(n>=128n){out.push(Number(n&127n)|128);n>>=7n;}out.push(Number(n));return Uint8Array.from(out);}
-function concatBytes(...parts){const out=new Uint8Array(parts.reduce((n,p)=>n+p.length,0));let at=0;for(const p of parts){out.set(p,at);at+=p.length;}return out;}
-function bytesToHex(bytes){return [...bytes].map(x=>x.toString(16).padStart(2,"0")).join("");}
-function encodeRaw(variant,digest){const spec=VARIANTS[variant];if(!spec||digest.length!==spec.digestBytes)throw Error("Variant or digest length mismatch.");return concatBytes(new TextEncoder().encode(spec.marker),digest);}
-function encodeMultihash(variant,digest){const spec=VARIANTS[variant];if(!spec||digest.length!==spec.digestBytes)throw Error("Variant or digest length mismatch.");return concatBytes(encodeVarint(spec.code),encodeVarint(digest.length),digest);}
-
-// The npm modules are loaded and smoke-tested, but no final digest is emitted
-// until a vetted Skein implementation for all three exact configurations is
-// available and passes official Skein 1.3 known-answer tests.
+function hexToBytes(value) {
+  const clean = value.trim().replace(/^0x/i, "");
+  if (clean.length % 2 || !/^[0-9a-f]*$/i.test(clean)) throw new Error("Salt must be even-length hexadecimal bytes.");
+  return Uint8Array.from(clean.match(/.{2}/g) || [], (pair) => Number.parseInt(pair, 16));
+}
+function bytesToHex(bytes) {
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+function updateMode() {
+  const mode = $("mode").value;
+  $("saltRow").classList.toggle("hidden", !["salted", "salt_nonce"].includes(mode));
+  $("nonceRow").classList.toggle("hidden", !["nonce", "salt_nonce"].includes(mode));
+}
+function randomSalt() {
+  $("salt").value = bytesToHex(crypto.getRandomValues(new Uint8Array(32)));
+}
+function selectedOptionalBytes(id, enabled, isHex = false) {
+  if (!enabled) return undefined;
+  const value = $(id).value;
+  return isHex ? hexToBytes(value) : encoder.encode(value);
+}
+let wasmReady = false;
 try {
-  const smokeInput = new Uint8Array();
-  if (blake3(smokeInput).length !== 32 || sha3_512(smokeInput).length !== 64) {
-    throw new Error("Unexpected BLAKE3/SHA3 output size.");
-  }
-  $("status").textContent = "BLAKE3-256 and SHA3-512 loaded from npm CDN. Waiting for a verified Skein provider.";
+  await init();
+  wasmReady = true;
+  $("generate").disabled = false;
+  $("status").textContent = "Rust/WASM loaded locally. All three compositions are available.";
 } catch (error) {
-  $("status").textContent = `External hash library failed to load: ${error.message}`;
+  $("status").textContent = `Could not load the local Rust/WASM module: ${error.message}`;
 }
 
-$("mode").addEventListener("change",updateMode);
-$("randomSalt").addEventListener("click",randomSalt);
-$("generate").addEventListener("click",()=>{
-  $("output").value="";
-  $("copy").disabled=true;
-  $("status").textContent="Blocked: no verified Skein-256/512/1024 provider. No partial digest was generated.";
+$("mode").addEventListener("change", updateMode);
+$("randomSalt").addEventListener("click", randomSalt);
+$("generate").addEventListener("click", () => {
+  $("output").value = "";
+  $("copy").disabled = true;
+  if (!wasmReady) return;
+  try {
+    const mode = $("mode").value;
+    if (!modes.includes(mode)) throw new Error("Unknown mode.");
+    const salt = selectedOptionalBytes("salt", ["salted", "salt_nonce"].includes(mode), true);
+    const nonce = selectedOptionalBytes("nonce", ["nonce", "salt_nonce"].includes(mode));
+    const result = hash_bytes(
+      Number($("variant").value), mode, encoder.encode($("context").value),
+      encoder.encode($("payload").value), salt, nonce, $("format").value
+    );
+    $("output").value = bytesToHex(result);
+    $("copy").disabled = false;
+    $("status").textContent = `Complete output: ${result.length} bytes.`;
+  } catch (error) {
+    $("status").textContent = `Hash failed: ${error.message}`;
+  }
 });
-$("copy").addEventListener("click",async()=>{await navigator.clipboard.writeText($("output").value);$("status").textContent="Complete output copied.";});
+$("copy").addEventListener("click", async () => {
+  await navigator.clipboard.writeText($("output").value);
+  $("status").textContent = "Complete output copied.";
+});
 updateMode();
-export {encodeVarint,concatBytes,bytesToHex,hexToBytes,encodeRaw,encodeMultihash,VARIANTS};

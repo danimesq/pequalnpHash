@@ -1,0 +1,33 @@
+name: Rust and WebAssembly
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test native crate
+        run: cargo test --all-targets
+      - name: Check CLI
+        run: cargo run --quiet --bin pequalnp -- 1 "pequalnpHash smoke test" raw
+  wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: taiki-e/install-action@wasm-pack
+      - name: Build browser package into web/pkg
+        run: wasm-pack build wasm --target web --release --out-dir ../web/pkg --out-name pequalnp_wasm
+      - name: Verify generated WASM
+        run: test -s web/pkg/pequalnp_wasm_bg.wasm
