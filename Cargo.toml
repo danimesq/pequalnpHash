@@ -15,5 +15,5 @@ sha3 = "0.10"
 skein = "0.2"
 
 [[bin]]
-name = "pequalnp"
-path = "src/bin/pequalnp.rs"
+name = "pequalnphash"
+path = "src/bin/pequalnphash.rs"

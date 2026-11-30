@@ -17,8 +17,20 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Test native crate
         run: cargo test --all-targets
-      - name: Check CLI
-        run: cargo run --quiet --bin pequalnp -- 1 "pequalnpHash smoke test" raw
+      - name: Check CLI through Cargo
+        run: |
+          cargo run --quiet --bin pequalnphash -- --help
+          cargo run --quiet --bin pequalnphash -- --version
+          cargo run --quiet --bin pequalnphash -- hash --variant 1 --text "pequalnpHash smoke test" --format raw
+          cargo run --quiet --bin pequalnphash -- hash --variant 2 --text "CID smoke test" --format cid --codec raw
+          cargo run --quiet --bin pequalnphash -- hash --variant 3 --text "UnixFS smoke test" --format cid --codec unixfs
+      - name: Build optimized native executable
+        run: cargo build --release --bin pequalnphash
+      - name: Smoke-test optimized executable
+        run: |
+          ./target/release/pequalnphash --help
+          ./target/release/pequalnphash hash --variant 1 --text "release binary smoke test" --format raw
+          ./target/release/pequalnphash hash --variant 3 --text "release binary smoke test" --format cid --codec unixfs
   wasm:
     runs-on: ubuntu-latest
     steps:
@@ -27,7 +39,7 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
       - uses: taiki-e/install-action@wasm-pack
-      - name: Build browser package into web/pkg
-        run: wasm-pack build wasm --target web --release --out-dir ../web/pkg --out-name pequalnp_wasm
+      - name: Build browser package into app/pkg
+        run: wasm-pack build wasm --target web --release --out-dir ../app/pkg --out-name pequalnp_wasm
       - name: Verify generated WASM
-        run: test -s web/pkg/pequalnp_wasm_bg.wasm
+        run: test -s app/pkg/pequalnp_wasm_bg.wasm
