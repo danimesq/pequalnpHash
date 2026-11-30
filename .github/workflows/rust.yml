@@ -141,13 +141,41 @@ jobs:
       - name: Compile crate for target
         run: cargo check --locked --all-targets --target ${{ matrix.target }}
 
-  redox-arm64:
-    name: Compile-check Redox OS ARM64
+  redox-non-x86:
+    name: Compile-check Redox OS ARM64 and RISC-V 64
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Redox ARM64
+            target: aarch64-unknown-redox
+          - label: Redox RISC-V 64
+            target: riscv64gc-unknown-redox
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@nightly
         with:
           components: rust-src
       - name: Compile with the nightly-built standard library
-        run: cargo +nightly check -Z build-std=std,panic_abort --locked --all-targets --target aarch64-unknown-redox
+        run: cargo +nightly check -Z build-std=std,panic_abort --locked --all-targets --target ${{ matrix.target }}
+
+  android-armv7:
+    name: Compile-check Android ARMv7
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - name: Install Android NDK
+        run: sdkmanager "ndk;27.2.12479018"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: armv7-linux-androideabi
+      - name: Compile Android ARMv7
+        env:
+          CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi24-clang
+        run: cargo check --locked --all-targets --target armv7-linux-androideabi
