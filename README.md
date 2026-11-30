@@ -54,6 +54,14 @@ See [Kubo/IPFS interoperability: CIDv1, raw blocks and UnixFS](docs/KUBO_IPFS_IN
 
 The bit counts describe digest output sizes, not security strength. All components receive the same canonical framed input independently.
 
+## 🌈 Performance and deployment viability
+
+See [Performance and deployment viability](docs/PERFORMANCE_AND_VIABILITY.md) for the comparison of H1/H2/H3, tiny and large file workloads, current and future hardware considerations, benchmark methodology, and the Iroh/BLAKE3 architectural comparison.
+
+**Initial assessment:** H1 is the lowest-cost candidate among the three, while H2/H3 produce larger identifiers and require three component hashes over the full input. These are expectations from the construction, not measured performance results. The repository does not yet publish comparative benchmarks.
+
+Iroh's existing blob protocol relies on BLAKE3-specific verified-streaming and range-proof capabilities. The proposed integration is to retain BLAKE3 for Iroh transport verification and use pequalnpHash as a separately authenticated application/content identity, rather than assuming H1/H2/H3 can directly replace BLAKE3 inside iroh-blobs.
+
 ## 🌈 Motivation and security
 
 The project explores algorithm diversity and larger concatenated outputs amid uncertainty about future cryptanalytic capabilities. The Riemann hypothesis, P versus NP, quantum algorithms and practical cryptanalysis are distinct topics. A hypothetical P = NP result would not automatically make every primitive practically breakable; consequences depend on the actual algorithms, polynomial degrees, constants and assumptions.
