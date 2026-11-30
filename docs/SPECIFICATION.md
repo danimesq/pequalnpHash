@@ -1,194 +1,84 @@
-# 🌈 pequalnpHash: Design Specification
+# 🌈 pequalnpHash specification
 
-> Status: **proposal / research specification**. This document records the design discussed on 2026-11-29/30. It is not a claim of cryptographic review, standardization, or production readiness.
+> Experimental proposal. Not standardized, formally proven, or independently reviewed.
 
-## 🌈 1. Purpose and scope
+## Parallel composition
 
-`pequalnpHash` is an experimental family of deterministic hash cascades with an explicit input envelope. Its motivating idea is defense in depth: an output is produced by applying multiple hash functions in sequence, so each stage consumes the previous stage's digest.
+These are **parallel digest concatenations**, not sequential cascades. Every component receives the same canonical framed bytes. `||` means byte concatenation. No separators, per-component headers, or truncation are permitted.
 
-The project name is a playful reference to the open P-versus-NP question. It does **not** claim that P = NP, solve that problem, or provide a proof of post-quantum security.
+| Variant | Normative output order | Lengths | Total |
+|---|---|---:|---:|
+| pequalnpHash1 | BLAKE3-256 || Skein-256-256 | 32 + 32 | 64 bytes |
+| pequalnpHash2 | BLAKE3-256 || Skein-512-512 || SHA3-512 | 32 + 64 + 64 | 160 bytes |
+| pequalnpHash3 | BLAKE3-256 || SHA3-512 || Skein-1024-1024 | 32 + 64 + 128 | 224 bytes |
 
-The initial scope is content hashing and integrity identifiers. Hashing alone does not provide identity, authorization, authenticity, confidentiality, replay prevention, or proof of when content existed.
+## Raw output
 
-## 🌈 2. Terminology
+Prefix the complete digest with the literal four ASCII bytes:
+- `24x1` (hex 32 34 78 31) + H1, total 68 bytes.
+- `24x2` (hex 32 34 78 32) + H2, total 164 bytes.
+- `24x3` (hex 32 34 78 33) + H3, total 228 bytes.
 
-- **Hash cascade:** a composition in which the output of one hash is the input to the next.
-- **Salt:** a public, normally random per-record value used to make otherwise identical inputs hash differently. It need not be secret.
-- **Nonce:** a value intended to be unique within a defined scope. It is not interchangeable with a salt and is not automatically secret.
-- **Context/domain:** an explicit label that separates uses of the construction (for example, content identifiers versus manifest digests).
-- **Integrity envelope:** the canonical, unambiguous encoding of version, construction, mode, context, optional salt/nonce, and payload.
+The prefix is output metadata, not part of the hash input.
 
-## 🌈 3. Initial cascades
+## Multihash output
 
-All algorithm names below identify exact variants, not interchangeable family labels.
+Wire format: `varint(multicodec-code) || varint(digest-length-in-bytes) || digest`.
 
-### 🌈 3.1 pequalnpHash1
+| Variant | Proposed code | Decimal | Digest bytes |
+|---|---:|---:|---:|
+| Hash1 | 0x310241 | 3211841 | 64 |
+| Hash2 | 0x310242 | 3211842 | 160 |
+| Hash3 | 0x310243 | 3211843 | 224 |
 
-```text
-message
-  -> SHA3-512
-  -> BLAKE3 XOF, 64 output bytes
-  -> 512-bit result
-```
+The ASCII `24xN` marker MUST NOT appear in Multihash. Each custom code identifies the complete ordered composition. Component boundaries are fixed by this specification, not delimited in the digest. These are proposed private-use identifiers, not public registry assignments. Public interoperability requires registration/coordination.
 
-Mathematically:
+Unsigned varints use base-128, least-significant group first. Reject non-canonical/overlong encodings, truncation, unknown codes, and lengths inconsistent with the selected code.
 
-`H1(M) = BLAKE3_XOF_512(SHA3-512(M))`
+## Digest offsets
 
-### 🌈 3.2 pequalnpHash2
+Zero-based byte offsets:
+- Hash1: BLAKE3 [0,32), Skein-256 [32,64).
+- Hash2: BLAKE3 [0,32), Skein-512 [32,96), SHA3-512 [96,160).
+- Hash3: BLAKE3 [0,32), SHA3-512 [32,96), Skein-1024 [96,224).
 
-```text
-message
-  -> Keccak-512
-  -> SHA3-512
-  -> BLAKE3 XOF, 64 output bytes
-  -> 512-bit result
-```
+## Four operation modes
 
-Mathematically:
+| Mode | Salt | Nonce |
+|---|---|---|
+| deterministic | absent | absent |
+| salted | present | absent |
+| nonce | absent | present |
+| salt_nonce | present | present |
 
-`H2(M) = BLAKE3_XOF_512(SHA3-512(Keccak-512(M)))`
+Salt is normally random and public; store it for verification. Nonce is caller-supplied and needs a defined uniqueness scope. They are separate typed, length-delimited fields. Neither authenticates data or prevents replay by itself.
 
-**Important distinction:** Keccak-512 and SHA3-512 both use Keccak-f[1600], but they are distinct standardized/legacy constructions with different domain-separation/padding suffixes. They are not independent primitives. Their sequential use must not be described as two independent security barriers.
+All components receive the same canonical frame. Proposed frame v1 fields, in order:
+1. fixed ASCII label `pequalnpHash`;
+2. one-byte frame version;
+3. one-byte variant ID (1, 2, 3);
+4. one-byte mode ID (0 deterministic, 1 salted, 2 nonce, 3 salt_nonce);
+5. context length (u32 big-endian) + context bytes;
+6. salt length (u32 big-endian) + salt bytes (zero if absent);
+7. nonce length (u32 big-endian) + nonce bytes (zero if absent);
+8. payload length (u64 big-endian) + payload bytes.
 
-### 🌈 3.3 Output size is not security strength
+Lengths are bytes. Mode and field presence MUST agree. This framing proposal needs cross-implementation vectors before it is frozen as interoperable v1. The raw marker and Multihash header are not part of the frame.
 
-BLAKE3 supports extendable output. Requesting 64 bytes gives a 512-bit output representation; it does not turn BLAKE3 into a primitive with 512-bit internal security.
+## Verification
 
-A 512-bit digest has a generic classical birthday collision scale of approximately 256 bits, assuming ideal behavior. A 256-bit digest has a generic classical birthday collision scale of approximately 128 bits. These are generic bounds, not proofs about a composed construction.
+Parse the marker or Multihash code, enforce exact length, reconstruct the same frame from payload and stored metadata, compute every component independently, concatenate in normative order, and compare the complete digest. Never regenerate salt/nonce during verification.
 
-Do not add the nominal security strengths of cascade stages. The security of a cascade depends on the property being analyzed, the exact composition, and the assumptions for every stage. No formal proof currently accompanies these proposals.
+## Security cautions
 
-## 🌈 4. Four operation modes
+Digest length is not security strength. Never add component strengths. Analyze collision, preimage, second-preimage, multi-target, quantum, and implementation attacks separately. BLAKE3-256 remains a 256-bit digest. Algorithm diversity is not a proof of composition security.
 
-Both cascades are intended to support all four modes through a common envelope.
+Hashes do not authenticate authorship or prove historical inclusion. Use signatures and authenticated append-only logs/witnessed Merkle roots where provenance matters. Never use pequalnpHash for password storage; use Argon2id or another dedicated password KDF.
 
-| Mode | Salt | Nonce | Intended semantics |
-|---|---|---|---|
-| `deterministic` | absent | absent | Same canonical input and context produce the same digest |
-| `salted` | present | absent | Random/public salt differentiates records and discourages precomputed cross-record work |
-| `nonce` | absent | present | Caller supplies a unique value within a documented scope |
-| `salt_nonce` | present | present | Both values are included and independently validated |
+## Browser dependency policy
 
-### 🌈 4.1 Deterministic mode
+The static app imports pinned npm packages from an external CDN at runtime and does not require local `node_modules`. A Skein provider is acceptable only if it supports all exact state/output pairs and passes official Skein 1.3 known-answer tests for Skein-256-256, Skein-512-512, and Skein-1024-1024. Fail closed if unavailable.
 
-No salt or nonce is included. Suitable for stable content addressing and reproducible identifiers.
+## Release gates
 
-### 🌈 4.2 Salt mode
-
-Generate a cryptographically secure random salt, store it with the envelope, and include it in the canonical preimage. The salt is public and must be retained to recompute the digest.
-
-A salt does not make a fast hash suitable for password storage. Passwords must use a dedicated password hashing/KDF scheme such as Argon2id, with its parameters and salt stored as part of the password-verifier record. A fast pequalnpHash cascade must not replace that KDF.
-
-### 🌈 4.3 Nonce mode
-
-The caller supplies a nonce and is responsible for uniqueness in the documented scope. The API must not silently claim uniqueness if it cannot enforce it. A nonce is not a substitute for a key, MAC, signature, or authenticated-encryption nonce discipline.
-
-For a plain unkeyed digest, a nonce simply changes the hashed input. It does not authenticate the producer or prevent replay by itself.
-
-### 🌈 4.4 Salt + nonce mode
-
-Both values are encoded as separate typed fields. Do not concatenate ambiguous variable-length strings. The envelope records both values and their lengths.
-
-## 🌈 5. Canonical input framing and domain separation
-
-Never hash an ambiguous string concatenation of metadata and payload. Define a canonical, versioned, length-delimited binary encoding.
-
-The logical fields are:
-
-- fixed protocol identifier: `pequalnpHash`
-- envelope format version
-- cascade identifier (`pequalnpHash1` or `pequalnpHash2`)
-- operation mode
-- domain/context identifier
-- salt length and salt bytes, if present
-- nonce length and nonce bytes, if present
-- payload length and payload bytes
-
-Every field must have an unambiguous encoding, fixed byte order for integers, explicit lengths, and documented maximum sizes. Unknown versions, modes, algorithms, or malformed lengths must fail closed.
-
-The cascade operates on the canonical envelope bytes, not on an ad hoc string rendering. A future implementation may define a compact binary format, but it must publish test vectors before claiming interoperability.
-
-## 🌈 6. Integrity envelope and historical substitution
-
-A digest alone cannot prove who created content, when it existed, or whether a presented digest is authorized as a historical record.
-
-The envelope should bind the digest to its protocol version, cascade, mode, and context. This prevents cross-context and cross-version confusion when implemented correctly, but does not by itself prevent an attacker from replacing an unsigned record and its digest together.
-
-For stronger historical integrity, integrate with one or more of:
-
-- digital signatures over the canonical envelope and digest;
-- append-only transparency logs with independently witnessed checkpoints;
-- Merkle trees with authenticated roots;
-- trusted timestamping or externally anchored checkpoints;
-- explicit version and provenance policies.
-
-If an attacker can replace both a record and its unsigned digest, a hash comparison alone cannot detect the substitution.
-
-## 🌈 7. API and serialization expectations
-
-A future API should make mode selection explicit rather than infer it from nullable fields. Conceptual shape:
-
-```text
-HashRequest {
-  cascade: PequalnpHash1 | PequalnpHash2,
-  mode: Deterministic | Salted | Nonce | SaltNonce,
-  context: bytes,
-  salt: optional bytes,
-  nonce: optional bytes,
-  payload: bytes
-}
-
-HashEnvelope {
-  format_version: integer,
-  cascade: identifier,
-  mode: identifier,
-  context: bytes,
-  salt: optional bytes,
-  nonce: optional bytes,
-  digest: exactly 64 bytes
-}
-```
-
-The implementation must validate that fields match the selected mode:
-- deterministic: neither salt nor nonce;
-- salted: salt only;
-- nonce: nonce only;
-- salt_nonce: both.
-
-The envelope must preserve the salt/nonce so verification can reconstruct the exact preimage. A verifier must not regenerate them.
-
-## 🌈 8. Test and validation plan
-
-Before production use, provide:
-
-1. Published test vectors for both cascades and all four modes.
-2. Tests for empty input, binary input, arbitrary Unicode encoded as UTF-8, long inputs, and boundary lengths.
-3. Tests for malformed envelopes, unknown versions, invalid mode/field combinations, and truncated data.
-4. Cross-implementation interoperability tests.
-5. Tests confirming deterministic repeatability and that distinct salts/nonces alter the preimage.
-6. Fault-injection tests using deliberately weak toy hashes to demonstrate what a cascade does and does not protect against.
-7. Benchmarks with input sizes and hardware/compiler details.
-8. Dependency/version auditing and reproducible builds.
-
-A toy collision test demonstrates API behavior only; it is not evidence that the real construction resists cryptanalysis.
-
-## 🌈 9. Non-goals and cautions
-
-- Not a password hashing algorithm.
-- Not a MAC, signature, authenticated encryption scheme, or key derivation function.
-- Not proof against quantum computers.
-- Not a claim that cascading hashes adds their bit strengths.
-- Not a claim that breaking one stage necessarily means the whole construction is safe, or that every attack must independently break every stage.
-- Not a replacement for authenticated historical logs.
-- Not production-ready until reviewed and analyzed by cryptographers.
-
-## 🌈 10. Open design questions
-
-- Exact binary envelope encoding and maximum field sizes.
-- Whether context identifiers are registered constants or caller-provided bytes.
-- Whether salt generation is library-managed, caller-managed, or both.
-- Nonce uniqueness scope and whether an optional stateful nonce manager belongs in the library.
-- Whether output length is fixed at 64 bytes in v1 or configurable with a strict profile.
-- Formal security analysis for collision, preimage, second-preimage, and chosen-input attacks on each cascade.
-- Whether future versions should include a structurally distinct third primitive; adding more stages must be justified by analysis, not by algorithm count.
+Freeze framing and publish vectors; independently reproduce component outputs; test all variants/modes and raw/Multihash round trips; reject malformed encodings; audit dependencies, licenses and CDN supply chain; obtain independent cryptographic review before production claims.

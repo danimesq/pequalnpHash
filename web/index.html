@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light"><title>pequalnpHash lab</title>
+<link rel="stylesheet" href="./style.css"><script type="module" src="./app.js"></script>
+</head><body><main class="shell">
+<header><p class="eyebrow">EXPERIMENTAL CRYPTOGRAPHY LAB</p><h1>pequalnp<span>Hash</span></h1><p class="lede">Three parallel compositions. One unseparated digest. Two output envelopes.</p></header>
+<section class="panel">
+<label for="payload">Input message (UTF-8)</label><textarea id="payload" rows="7" spellcheck="false" placeholder="Type or paste a message..."></textarea>
+<div class="field"><label for="variant">Composition</label><select id="variant"><option value="1">pequalnpHash1 · 64 bytes</option><option value="2">pequalnpHash2 · 160 bytes</option><option value="3">pequalnpHash3 · 224 bytes</option></select></div>
+<div class="field"><label for="mode">Input mode</label><select id="mode"><option value="deterministic">Deterministic</option><option value="salted">Salt</option><option value="nonce">Nonce</option><option value="salt_nonce">Salt + nonce</option></select></div>
+<div id="saltRow" class="field hidden"><label for="salt">Salt (hex)</label><div class="inline"><input id="salt" placeholder="hex bytes"><button id="randomSalt" type="button">Generate random salt</button></div></div>
+<div id="nonceRow" class="field hidden"><label for="nonce">Nonce (UTF-8)</label><input id="nonce" placeholder="Caller-managed unique value"></div>
+<div class="field"><label for="context">Context (UTF-8)</label><input id="context" value="pequalnpHash/content"></div>
+<div class="notice"><strong>Skein provider required.</strong> Generation is disabled until a browser provider for all three exact Skein variants is configured and passes official known-answer tests. No partial digest will be presented as a pequalnpHash result.</div>
+<button id="generate" class="primary" type="button" disabled>Generate digest</button><p id="status" role="status">Waiting for verified Skein provider.</p>
+</section>
+<section class="panel"><h2>Output</h2><div class="field"><label for="format">Encoding</label><select id="format"><option value="raw">Raw · ASCII 24xN + digest</option><option value="multihash">Multihash · code + length + digest</option></select></div>
+<label for="output">Complete output (hex)</label><textarea id="output" rows="5" readonly placeholder="Full output, never truncated."></textarea><button id="copy" type="button" disabled>Copy complete output</button></section>
+<footer><p>Research software only. No post-quantum security claim. Never use as a password hash.</p><a href="README.md">Implementation notes</a></footer>
+</main></body></html>

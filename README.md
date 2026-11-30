@@ -1,34 +1,48 @@
 # 🌈 pequalnpHash
 
-In case "P = NP" and we are all screwed, let's make at least the hashes safe!
+Experimental parallel multi-hash compositions and Multihash envelopes.
 
-> **Research project:** experimental hash cascades and integrity envelopes. Not a reviewed cryptographic standard and not production-ready.
+> **Research software, not a reviewed cryptographic standard.** No claim of post-quantum security, formal proof, or production readiness.
 
-## 🌈 Design documents
+## 🌈 Three constructions
 
-- [Design specification](docs/SPECIFICATION.md): cascades, exact variants, four operation modes, envelope framing, API expectations, and validation plan.
-- [Threat model](docs/THREAT_MODEL.md): collision/preimage distinctions, cascade limitations, salt/nonce semantics, historical substitution, and adversarial tests.
+Each component hashes the same canonical framed input independently. Digests are concatenated in the exact order below, with no separators or per-component headers.
 
-## 🌈 Initial constructions
+| Variant | Output order | Digest |
+|---|---|---:|
+| pequalnpHash1 | BLAKE3-256 || Skein-256-256 | 64 bytes |
+| pequalnpHash2 | BLAKE3-256 || Skein-512-512 || SHA3-512 | 160 bytes |
+| pequalnpHash3 | BLAKE3-256 || SHA3-512 || Skein-1024-1024 | 224 bytes |
 
-- **pequalnpHash1:** SHA3-512 → BLAKE3 XOF (64-byte output).
-- **pequalnpHash2:** Keccak-512 → SHA3-512 → BLAKE3 XOF (64-byte output).
+These are parallel compositions, not cascades. Digest length is not a security-strength claim.
 
-Both are proposals pending implementation and cryptographic analysis. Keccak-512 and SHA3-512 share Keccak-f[1600]; do not count them as independent primitives. A 512-bit BLAKE3 XOF output is a 512-bit digest representation, not a claim of 512-bit internal security.
+## 🌈 Output formats
+
+**Raw:** literal ASCII prefix + complete digest:
+- `24x1` + 64 bytes
+- `24x2` + 160 bytes
+- `24x3` + 224 bytes
+
+**Multihash:** one custom code + digest length + complete concatenated digest. The ASCII `24xN` marker is omitted.
+
+| Variant | Proposed code | Digest |
+|---|---:|---:|
+| pequalnpHash1 | `0x310241` | 64 bytes |
+| pequalnpHash2 | `0x310242` | 160 bytes |
+| pequalnpHash3 | `0x310243` | 224 bytes |
+
+Codes are project-proposed private-use identifiers, not public registry assignments.
 
 ## 🌈 Operation modes
 
-The design specifies four modes for both cascades:
+All variants support `deterministic`, `salted`, `nonce`, and `salt_nonce`. Salt and nonce are distinct length-delimited fields in a canonical versioned frame supplied identically to every component. Neither authenticates data or prevents replay by itself. This is not a password hashing scheme.
 
-1. `deterministic`
-2. `salted`
-3. `nonce`
-4. `salt_nonce`
+## 🌈 Browser app
 
-Salt and nonce are distinct public metadata fields with different semantics. Neither provides authentication or replay protection by itself.
+See [web/](web/). It is a static site and loads pinned npm packages from an external CDN at runtime, without local `node_modules`.
 
-## 🌈 Status
+**Known blocker:** a trustworthy browser-compatible npm provider for all exact Skein configurations has not yet been verified. The app fails closed and will not emit a partial digest until a provider passes official Skein 1.3 known-answer tests. See [web/README.md](web/README.md).
 
-Documentation and design only. No implementation, test vectors, benchmarks, formal proof, or independent cryptographic review are claimed yet.
+## 🌈 Security
 
-See the documents above before implementing or relying on the constructions.
+Never add component security strengths. BLAKE3-256 remains a 256-bit digest. Hashes are not signatures, MACs, timestamps, or proof of historical authorization. Independent cryptographic review is required before production use.
