@@ -28,3 +28,5 @@ textarea{resize:vertical}.field{margin-top:14px}.inline{display:flex;gap:8px}but
 .result-box .match{color:#86efac}.result-box .mismatch{color:#fbbf24}.result-box.error{border-color:#b45309;color:#fcd34d}
 
 .timing-results{display:grid;gap:8px}.timing-row{display:flex;justify-content:space-between;gap:16px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:#0b1019}.timing-row strong{font-family:ui-monospace,monospace;font-variant-numeric:tabular-nums;color:#c4b5fd}.timing-total{margin-top:5px;border-color:var(--accent);background:#33265f55}
+
+.advanced-options{margin-top:14px;padding-top:10px;border-top:1px solid var(--line);color:var(--muted);font-size:.88rem}.advanced-options summary{cursor:pointer;font-weight:650;color:var(--muted)}.advanced-options[open] summary{color:var(--text)}
