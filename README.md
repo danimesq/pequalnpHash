@@ -11,51 +11,8 @@ Experimental parallel multi-hash compositions with a Rust reference library, nat
 - **Native executable:** `pequalnphash`.
 - **Technical docs:** [docs/](docs/).
 
+## 🌈 References
+
+- [Cryptography Incident Review Group (CIRG)](https://cirg.org/) — an independent group of cryptographers aiming to review cryptanalytic advances and advise on disclosure, communication with affected parties, and cryptographic resilience. This is a contextual reference only; CIRG has not reviewed or endorsed pequalnpHash.
+
 ## 🌈 Rust CLI
-
-Install from source:
-
-```bash
-cargo install --path .
-pequalnphash --help
-```
-
-Prebuilt executables are published for Linux, macOS and Windows on version tags. Download the archive from [GitHub Releases](https://github.com/danimesq/pequalnpHash/releases), extract it, and run `pequalnphash --help`. Each release includes a `SHA256SUMS` file.
-
-Examples:
-
-```bash
-pequalnphash hash --variant 3 --text "Perla" --format raw
-pequalnphash hash --variant 3 --text "Perla" --format cid --codec raw
-pequalnphash hash --variant 3 --file ./archive.bin --format cid --codec unixfs --blockstore ./blocks
-```
-
-The UnixFS profile uses CIDv1, balanced layout, 256 KiB fixed-size chunks, raw leaves, width 174 and DAG-PB internal nodes. The selected pequalnpHash composition is used as the multihash for every block. The profile must pass Kubo conformance fixtures before byte-for-byte interoperability is claimed.
-
-The browser currently emits CIDv1 with the raw codec (0x55) and labels it explicitly. UnixFS file DAG generation is exposed by the native CLI.
-
-## 🌈 Three constructions
-
-| Variant | Output order | Digest size |
-|---|---|---:|
-| pequalnpHash1 | BLAKE3-256 || Skein-256-256 | 512 bits |
-| pequalnpHash2 | BLAKE3-256 || Skein-512-512 || SHA3-512 | 1,280 bits |
-| pequalnpHash3 | BLAKE3-256 || SHA3-512 || Skein-1024-1024 | 1,792 bits |
-
-The bit counts describe digest output sizes, not security strength. All components receive the same canonical framed input independently.
-
-## 🌈 Motivation and security
-
-The project explores algorithm diversity and larger concatenated outputs amid uncertainty about future cryptanalytic capabilities. The Riemann hypothesis, P versus NP, quantum algorithms and practical cryptanalysis are distinct topics. A hypothetical P = NP result would not automatically make every primitive practically breakable; consequences depend on the actual algorithms, polynomial degrees, constants and assumptions.
-
-The project makes no post-quantum security claim. Do not add component strengths. Hashes do not authenticate authorship, freshness or historical authorization. Never use this construction for password storage.
-
-## 🌈 Build and test
-
-```bash
-cargo test --all-targets
-cargo run --bin pequalnphash -- --help
-bash ./app/build-wasm.sh
-```
-
-The Rust CI checks all native targets and builds the browser WASM package. Tagging a version matching `v*` starts the release workflow: tests and CLI smoke checks run first, then native release binaries are built on Linux, macOS and Windows and published with SHA-256 checksums.
